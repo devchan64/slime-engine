@@ -1,0 +1,49 @@
+{
+  "name": "@slime/engine",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "license": "SEE LICENSE IN LICENSE",
+  "files": [
+    "src",
+    "dist",
+    "scripts/renderers.mjs"
+  ],
+  "exports": {
+    "./field/bridge-geometry": "./src/field/bridge-geometry.mjs",
+    "./field": "./src/field/field-renderer.mjs",
+    "./field/guard-placement": "./src/field/guard-placement.mjs",
+    "./resources": "./src/resources/map-resource-loader.mjs",
+    "./core": "./src/core/render-constants.mjs",
+    "./field/road-materials": "./src/field/road-materials.mjs",
+    "./field/terrain-effects": "./src/field/terrain-effects.mjs",
+    "./surface": "./src/surface/field-surface.mjs",
+    "./surface/layered-projection": "./src/surface/layered-projection.mjs",
+    "./surface/layered-traversal": "./src/surface/layered-traversal.mjs",
+    "./surface/terrain-bridges": "./src/surface/terrain-bridges.mjs",
+    "./animation": "./dist/animation/index.js",
+    "./town": "./dist/town/index.js",
+    "./town/*": "./dist/town/*.js",
+    "./camera": "./dist/camera/index.js",
+    "./camera/*": "./dist/camera/*.js",
+    "./actor": "./dist/actor/index.js",
+    "./actor/*": "./dist/actor/*.js",
+    "./battle": "./dist/battle/index.js",
+    "./battle/*": "./dist/battle/*.js",
+    "./renderers": "./scripts/renderers.mjs"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepack": "npm run build",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "release": "npm test && node scripts/release.mjs"
+  },
+  "peerDependencies": {
+    "phaser": "3.90.0"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "phaser": "3.90.0",
+    "esbuild": "0.25.12"
+  }
+}
