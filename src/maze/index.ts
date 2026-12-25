@@ -1,3 +1,4 @@
+import {scheduleFrame, cancelFrame} from './adapters/browser.js';
 type Point = [number, number];
 type Facing = 'left' | 'right';
 type Cue = {durationMs?:number} & (
@@ -74,9 +75,9 @@ export function playMazeStage(stage:MazeStage, draw:(frame:ReturnType<typeof sam
     start??=now;
     const frame=sampleMazeStage(stage,now-start);
     draw(frame);
-    if (!frame.done) handle=requestAnimationFrame(tick);
+    if (!frame.done) handle=scheduleFrame(tick);
     else if (stage.current) complete();
   }
-  handle=requestAnimationFrame(tick);
-  return ()=>cancelAnimationFrame(handle);
+  handle=scheduleFrame(tick);
+  return ()=>cancelFrame(handle);
 }

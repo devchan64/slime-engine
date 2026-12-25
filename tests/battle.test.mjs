@@ -40,3 +40,12 @@ test('반전된 피격점과 배치 경계는 같은 앵커와 배율을 쓴다'
 test('서로 다른 그림자 레이어를 사용하면 그리기 전에 중단한다', () => {
   assert.throws(()=>renderBattleSceneFrame({actors:[{shadows:{}},{shadows:{}}]}),/그림자 레이어/);
 });
+test('명중 프레임 정렬은 원본 시각을 유지하고 시각 효과에 피해를 복제하지 않는다',async()=>{
+  const {alignHitMarkers}=await import('@slime/engine/battle/actionTimeline');
+  const markers=[{time:0,result:{damage:10}}];
+  const options={frameDurations:[100,100,100],hasAttackClip:true,humanSlash:false,contactFrameIndices:[1,2]};
+  const plan=alignHitMarkers(options,markers,false);
+  assert.deepEqual(plan.hitTimes,[100,200]);
+  assert.equal(plan.hitMarkers[1].result.damage,undefined);
+  assert.deepEqual(markers,[{time:0,result:{damage:10}}]);
+});

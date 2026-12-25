@@ -1,3 +1,4 @@
+import {loadBrowserResourceImage} from './adapters/browser.mjs';
 /** 맵 종류와 무관한 이미지 로딩 수명. 선택 리소스만 검증·중복 제거·제한 병렬 로딩한다. */
 const MAP_RESOURCE_CONCURRENCY=6;
 export async function loadMapResourceImages(currentResourceRecords,currentLoadOptions={}){
@@ -29,17 +30,4 @@ export async function loadMapResourceImages(currentResourceRecords,currentLoadOp
   return Object.fromEntries([...currentKeySources].map(([currentResourceKey,currentResourceUrl])=>[currentResourceKey,currentLoadedImages.get(currentResourceUrl)]));
  }catch(currentLoadError){currentLoadController.abort();throw currentLoadError;}
  finally{currentAbortSignal?.removeEventListener('abort',abortCurrentLoad);}
-}
-function loadBrowserResourceImage(currentResourceUrl,currentAbortSignal){
- return new Promise((resolveLoadedImage,rejectImageLoad)=>{
-  const currentResourceImage=new Image();
-  const releaseImageListeners=()=>{currentResourceImage.onload=null;currentResourceImage.onerror=null;currentAbortSignal.removeEventListener('abort',abortImageLoad);};
-  const abortImageLoad=()=>{releaseImageListeners();currentResourceImage.src='';rejectImageLoad(currentAbortSignal.reason??new Error('맵 리소스 로딩 취소'));};
-  currentResourceImage.onload=()=>{releaseImageListeners();resolveLoadedImage(currentResourceImage);};
-  currentResourceImage.onerror=()=>{releaseImageListeners();rejectImageLoad(Error('맵 리소스 로드 실패: '+currentResourceUrl));};
-  currentAbortSignal.addEventListener('abort',abortImageLoad,{once:true});
-  if(currentAbortSignal.aborted){abortImageLoad();return;}
-  currentResourceImage.crossOrigin='anonymous';
-  currentResourceImage.src=currentResourceUrl;
- });
 }

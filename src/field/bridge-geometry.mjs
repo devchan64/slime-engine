@@ -1,3 +1,4 @@
+import {LEGACY_BRIDGE_KEYS} from './adapters/legacy-assets.mjs';
 import {enumerateBridgeCells} from '../surface/terrain-bridges.mjs';
 import {projectSurfaceVertex,rotateSurfacePosition,readGroundSurfaceHeight} from '../surface/field-surface.mjs';
 const BRIDGE_HALF_WIDTH=.42;
@@ -30,19 +31,19 @@ function resolveBridgeArchRatio(currentSpanFraction){
  const currentProfileBlend=currentProfileOffset-currentProfileIndex;
  return Math.min(1,(BRIDGE_SHARED_ARCH_PROFILE[currentProfileIndex]*(1-currentProfileBlend)+BRIDGE_SHARED_ARCH_PROFILE[currentProfileIndex+1]*currentProfileBlend)*BRIDGE_ARCH_SOURCE_HEIGHT/BRIDGE_ARCH_VISIBLE_HEIGHT);
 }
-const BRIDGE_CONNECTION_ATLAS=Object.freeze({textureKey:'bridge-connection-details-v1',size:1254,threshold:[0,313],abutment:[317,624],bearing:[628,925],splice:[934,1253],vault:[317,624]});
+const BRIDGE_CONNECTION_ATLAS=Object.freeze({size:1254,threshold:[0,313],abutment:[317,624],bearing:[628,925],splice:[934,1253],vault:[317,624]});
 const BRIDGE_ATLAS_PROFILES=Object.freeze({
- 'farm-timber':{textureKey:'bridge-farm-timber-components-v1',size:1254,deck:[75,480],beam:[550,645],rail:[690,960],cornice:[1000,1170],abutment:[1000,1170],threshold:[75,480],vault:[1000,1170],thickness:.8,railHeight:3.6,straight:true},
- timber:{textureKey:'bridge-timber-components-v1',size:1254,deck:[17,307],beam:[326,617],rail:[640,892],cornice:[908,1236],abutment:[908,1236],threshold:[17,307],vault:[908,1236],thickness:4},
- stone:{textureKey:'bridge-stone-components-v1',size:1254,deck:[17,307],beam:[326,617],rail:[640,892],cornice:[908,1236],abutment:[908,1236],threshold:[17,307],thickness:4},
+ 'farm-timber':{size:1254,deck:[75,480],beam:[550,645],rail:[690,960],cornice:[1000,1170],abutment:[1000,1170],threshold:[75,480],vault:[1000,1170],thickness:.8,railHeight:3.6,straight:true},
+ timber:{size:1254,deck:[17,307],beam:[326,617],rail:[640,892],cornice:[908,1236],abutment:[908,1236],threshold:[17,307],vault:[908,1236],thickness:4},
+ stone:{size:1254,deck:[17,307],beam:[326,617],rail:[640,892],cornice:[908,1236],abutment:[908,1236],threshold:[17,307],thickness:4},
 });
-export function resolveBridgeTextureKey(currentMaterialName){
+export function resolveBridgeTextureKey(currentMaterialName,keys=LEGACY_BRIDGE_KEYS){
  const currentAtlasProfile=BRIDGE_ATLAS_PROFILES[currentMaterialName];
  if(!currentAtlasProfile)throw Error('지원하지 않는 교량 재질');
- return currentAtlasProfile.textureKey;
+ return keys[currentMaterialName];
 }
-export function resolveBridgeTextureKeys(currentMaterialName){
- return currentMaterialName==='farm-timber'?[resolveBridgeTextureKey(currentMaterialName)]:[resolveBridgeTextureKey(currentMaterialName),BRIDGE_CONNECTION_ATLAS.textureKey];
+export function resolveBridgeTextureKeys(currentMaterialName,keys=LEGACY_BRIDGE_KEYS){
+ return currentMaterialName==='farm-timber'?[resolveBridgeTextureKey(currentMaterialName,keys)]:[resolveBridgeTextureKey(currentMaterialName,keys),keys.connection];
 }
 /** 지면과 통행 고도를 유지하고 분할 스프라이트를 보행면·측면·난간에 투영한다. */
 export function buildBridgeCellGeometry(currentCellPosition,currentMapSurface,currentRenderOptions){
@@ -65,11 +66,12 @@ export function buildBridgeCellGeometry(currentCellPosition,currentMapSurface,cu
  const currentArchDepthStart=currentAtlasProfile.straight?currentAtlasProfile.thickness:Math.max(currentAtlasProfile.thickness,currentBridgeRecord.elevation-readGroundSurfaceHeight(currentStructuralCells[0],currentMapSurface)+BRIDGE_PIER_FOOTING_DEPTH);
  const currentArchDepthEnd=currentAtlasProfile.straight?currentAtlasProfile.thickness:Math.max(currentAtlasProfile.thickness,currentBridgeRecord.elevation-readGroundSurfaceHeight(currentStructuralCells.at(-1),currentMapSurface)+BRIDGE_PIER_FOOTING_DEPTH);
  const resolveBridgeSpanDepth=currentSpanFraction=>currentArchDepthStart+(currentArchDepthEnd-currentArchDepthStart)*currentSpanFraction;
+ const keys=currentMapSurface.bridgeTextureKeys??currentMapSurface.heightSource?.surface.bridgeTextureKeys??LEGACY_BRIDGE_KEYS;
  const currentBridgeFaces=[];
  const appendBridgePanel=(currentPanelPart,currentPanelPoints,currentDepthOffset=0,currentStartU=0,currentEndU=1)=>{
   const currentPanelAtlas=currentAtlasProfile.straight?currentAtlasProfile:currentPanelPart==='vault'&&currentBridgeRecord.material==='timber'?currentAtlasProfile:currentPanelPart in BRIDGE_CONNECTION_ATLAS?BRIDGE_CONNECTION_ATLAS:currentAtlasProfile;
   const [currentTopPixel,currentBottomPixel]=currentPanelAtlas[currentPanelPart];
-  currentBridgeFaces.push({kind:'bridge',part:currentPanelPart,top:currentPanelPart==='deck'||currentPanelPart==='threshold'||currentPanelPart==='bearing',textureKey:currentPanelAtlas.textureKey,depthOffset:currentDepthOffset,points:currentPanelPoints,uvCorners:[currentStartU,currentTopPixel/currentPanelAtlas.size,currentEndU,currentTopPixel/currentPanelAtlas.size,currentEndU,currentBottomPixel/currentPanelAtlas.size,currentStartU,currentBottomPixel/currentPanelAtlas.size]});
+  currentBridgeFaces.push({kind:'bridge',part:currentPanelPart,top:currentPanelPart==='deck'||currentPanelPart==='threshold'||currentPanelPart==='bearing',textureKey:currentPanelAtlas===BRIDGE_CONNECTION_ATLAS?keys.connection:keys[currentBridgeRecord.material],depthOffset:currentDepthOffset,points:currentPanelPoints,uvCorners:[currentStartU,currentTopPixel/currentPanelAtlas.size,currentEndU,currentTopPixel/currentPanelAtlas.size,currentEndU,currentBottomPixel/currentPanelAtlas.size,currentStartU,currentBottomPixel/currentPanelAtlas.size]});
  };
  if(currentCellIndex===0||currentCellIndex===currentBridgeCells.length-1){
   const currentContactDirection=currentCellIndex===0?1:-1;

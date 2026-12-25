@@ -45,3 +45,7 @@ export function resolveMapRenderOptions(currentMapSurface?:{safeTown?:boolean;re
 export const FIELD_GROUND_EDGE_STYLE:Readonly<{color:number;width:number;alpha:number}>;
 
 export const FIELD_TILE_BOUNDARY_ALPHA:number;
+export const RENDER_DATA:Readonly<{ground:'sceneryGroundPosition';depth:'sceneryOriginalDepth';actorVisible:'fieldActorVisibility';selection:'actorSelectionPosition'}>;
+export function resolveFieldActorContactShadow(currentShadowProfileName?:string):{color:number;outer:{width:number;height:number;alpha:number};core:{width:number;height:number;alpha:number}};
+export const EFFECT_ANIMATION_FRAME_RATE:number;
+export const EFFECT_ANIMATION_FRAME_DURATION:number;

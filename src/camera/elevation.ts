@@ -2,21 +2,20 @@ import {MAP_ORIGIN,TERRAIN_DEPTH} from '@slime/engine/core';
 export {MAP_ORIGIN,TERRAIN_DEPTH} from '@slime/engine/core';
 import {projectSurfaceCell, buildSurfaceCliffs, buildSurfaceStairs} from "@slime/engine/surface";
 import {MAP_TILE_WIDTH, MAP_TILE_HEIGHT, MAP_ELEVATION_HEIGHT, MAP_BASE_THICKNESS, resolveMapTileSize} from "./renderMetrics.js";
-import {readSurfaceHeight} from '@slime/engine/surface';
+import {findSurfaceStair,readSurfaceHeight} from '@slime/engine/surface';
 import {type TerrainBridge} from '@slime/engine/surface/terrain-bridges';
 import type {SurfacePosition as Position} from '@slime/engine/surface';
 
 export type TerrainLink = { start: Position; end: Position; id?: string;
   kind?: 'stairs' | 'ladder'; asset?: 'stone-stairs' | 'timber-ladder' };
 export type ElevationTile = {id:string;kind:'stairs';asset:'stone-step-tile';cell:Position;lower:Position};
-export type Surface = { ambientTint?:string; terrainEffects?:import('@slime/engine/field').TerrainEffectRecord[]; objects?:import('@slime/engine/field').FieldSceneryRecord[]; renderKind?:'field'|'town'|'battle'; bridges?:TerrainBridge[]; terrainMovementVersion?:1|2; columns: number; rows: number; safeTown?: boolean; elevations?: number[][];
+export type Surface = Pick<import('@slime/engine/surface').SurfaceRecord,'bridgeTextureKeys'|'smoothPavedRoads'|'terrainRows'|'terrainCodes'> & { ambientTint?:string; terrainEffects?:import('@slime/engine/field').TerrainEffectRecord[]; objects?:import('@slime/engine/field').FieldSceneryRecord[]; renderKind?:'field'|'town'|'battle'; bridges?:TerrainBridge[]; terrainMovementVersion?:1|2; columns: number; rows: number; safeTown?: boolean; elevations?: number[][];
   heightSource?: { surface: Surface; position: (p: Position) => Position };
   ramps?: TerrainLink[]; elevationTiles?: ElevationTile[];
   elevationTileIndex?: ReadonlyMap<string, ElevationTile> };
 export const ELEVATION_STEP = MAP_ELEVATION_HEIGHT;
 export const CELL_WIDTH = MAP_TILE_WIDTH, CELL_HEIGHT = MAP_TILE_HEIGHT;
 export const BASE_THICKNESS = MAP_BASE_THICKNESS;
-const same = (a: Position, b: Position) => a.column === b.column && a.row === b.row;
 export const inBounds = (p: Position, map: Surface) => Number.isInteger(p.column) && Number.isInteger(p.row) && p.column >= 0 && p.row >= 0 && p.column < map.columns && p.row < map.rows;
 export const heightAt = (p: Position, map: Surface): number => {
   if (!inBounds(p,map)) return 0;
@@ -27,10 +26,9 @@ export const cellDepth = (p: Position) => TERRAIN_DEPTH.base + (p.column + p.row
 /** 안내 표시는 가장 앞쪽 셀의 지형·개체보다 위에 둔다. */
 export const mapAnnotationDepth = (map: Surface) => Math.max(TERRAIN_DEPTH.annotation,
   cellDepth({column:map.columns-1,row:map.rows-1}) + TERRAIN_DEPTH.stride);
-/** 외부에서 제공한 색인이 있으면 우선하고 원본 지형은 목록으로 조회한다. */
+/** 폐기된 계단 색인과 목록은 Surface 정책에 따라 무시한다. */
 export const elevationTileAt = (p: Position, map: Surface): ElevationTile | undefined =>
-  map.elevationTileIndex ? map.elevationTileIndex.get(`${p.column},${p.row}`)
-    : map.elevationTiles?.find(tile => same(tile.cell,p));
+  findSurfaceStair<ElevationTile>(p,map);
 function resolveSurfaceRenderOptions(currentMapSurface:Surface){
   const currentTileDimensions=resolveMapTileSize(currentMapSurface);
   return {tileWidth:currentTileDimensions.width,tileHeight:currentTileDimensions.height,elevationHeight:ELEVATION_STEP,baseThickness:BASE_THICKNESS,originX:MAP_ORIGIN.x,originY:MAP_ORIGIN.y};

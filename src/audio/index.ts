@@ -1,3 +1,4 @@
+import {createAudio, currentPage} from './adapters/browser.js';
 export const MusicStatus = {
   idle: 'idle', playing: 'playing', blocked: 'blocked', error: 'error',
 } as const;
@@ -8,7 +9,7 @@ const PlayError = {blocked: 'NotAllowedError', aborted: 'AbortError'} as const;
 
 /** 한 화면에서 하나의 반복 음원을 관리한다. 소유 화면이 사라질 때 dispose를 호출한다. */
 export function createMusicPlayer(onStatus: (status: MusicStatus) => void,
-  audio = new Audio(), page = document) {
+  audio = createAudio(), page = currentPage()) {
   let source = '';
   let disposed = false;
   let pending: symbol | null = null;

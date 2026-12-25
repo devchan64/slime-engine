@@ -65,3 +65,13 @@ export const BUILDING_BOUNDARY_ENABLED = true;
 
 // 지붕 무늬는 면의 UV 좌표에서 반시계 방향으로 회전한다.
 export const BUILDING_ROOF_TEXTURE_ROTATION_RADIANS = -Math.PI / 2;
+
+/** 캐릭터·몬스터 공통 그림자를 그리며 검수 화면도 게임과 동일한 계약을 사용한다. */
+export function resolveFieldActorContactShadow(currentShadowProfileName='contrast'){
+ const currentShadowProfile=FIELD_ACTOR_CONTACT_SHADOW_PROFILES[currentShadowProfileName];
+ if(!currentShadowProfile)throw Error('지원하지 않는 접지 그림자 프로필: '+currentShadowProfileName);
+ const currentShadowWidth=FIELD_RENDER_METRICS.tileWidth*currentShadowProfile.width*currentShadowProfile.scale;
+ const currentShadowHeight=FIELD_RENDER_METRICS.tileHeight*currentShadowProfile.height*currentShadowProfile.scale;
+ return {color:FIELD_ACTOR_CONTACT_SHADOW_COLOR,outer:{width:currentShadowWidth,height:currentShadowHeight,alpha:currentShadowProfile.alpha*currentShadowProfile.opacityScale},core:{width:currentShadowWidth*currentShadowProfile.coreScale,height:currentShadowHeight*currentShadowProfile.coreScale,alpha:currentShadowProfile.coreAlpha*currentShadowProfile.opacityScale}};
+}
+export const RENDER_DATA = Object.freeze({ground:'sceneryGroundPosition',depth:'sceneryOriginalDepth',actorVisible:'fieldActorVisibility',selection:'actorSelectionPosition'});

@@ -25,7 +25,7 @@ export function rotatedSurface(map: Surface, rotation: MapRotation): Surface {
   const heightSource = map.elevations || map.heightSource
     ? {surface: map, position: (p: Position) => fromView(p, map, rotation)} : undefined;
   // 현행 화면은 계단을 합성하지 않는다. 구버전 통행 판정용 연결만 회전한다.
-  return { ambientTint:map.ambientTint, bridges:map.bridges?.map(currentBridgeRecord=>({...currentBridgeRecord,start:toView(currentBridgeRecord.start,map,rotation),end:toView(currentBridgeRecord.end,map,rotation)})), terrainMovementVersion:map.terrainMovementVersion, columns, rows, safeTown: map.safeTown, renderKind:map.renderKind, heightSource, elevationTiles: [], ramps: map.ramps?.map(ramp => ({ ...ramp,
+  return { bridgeTextureKeys:map.bridgeTextureKeys, ambientTint:map.ambientTint, bridges:map.bridges?.map(currentBridgeRecord=>({...currentBridgeRecord,start:toView(currentBridgeRecord.start,map,rotation),end:toView(currentBridgeRecord.end,map,rotation)})), terrainMovementVersion:map.terrainMovementVersion, columns, rows, safeTown: map.safeTown, renderKind:map.renderKind, heightSource, elevationTiles: [], ramps: map.ramps?.map(ramp => ({ ...ramp,
     start: toView(ramp.start, map, rotation), end: toView(ramp.end, map, rotation),
   })) };
 }

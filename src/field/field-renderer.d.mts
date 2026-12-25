@@ -77,7 +77,7 @@ export const FIELD_TILE_BOUNDARY_ALPHA:number;
 export function clipBillboardShadowPolygon(currentShadowPoints:SurfacePoint[],currentGroundPoints:SurfacePoint[]):SurfacePoint[];
 
 export type TerrainEffectRecord = {version:1|2;id:string;kind:'glow'|'moths'|'fireflies'|'fog';position?:{column:number;row:number};objectId?:string;color:string;radius:number;intensity:number;periodMs:number;height:number;seed:number;count?:number};
-export function mountTerrainEffectLayer(currentSceneInstance:any,currentMapRecord:{columns:number;rows:number;terrainEffects?:TerrainEffectRecord[];objects?:any[]},currentProjectPosition:(currentCellPosition:{column:number;row:number})=>{x:number;y:number}):any[];
+export function mountTerrainEffectLayer(currentSceneInstance:any,currentMapRecord:{columns:number;rows:number;effectTextureKeys?:Readonly<Record<'cap'|'area'|'moths'|'fireflies',string>>;terrainEffects?:TerrainEffectRecord[];objects?:any[]},currentProjectPosition:(currentCellPosition:{column:number;row:number})=>{x:number;y:number}):any[];
 export function sampleTerrainEffectFrame(currentEffectRecord:TerrainEffectRecord,currentElapsedMilliseconds:number):{column:number;row:number;height:number;alpha:number;wing:number}[];
 
 export function sampleEffectAnimationFrame(currentElapsedMilliseconds: number, currentSeedValue?: number): number;

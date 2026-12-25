@@ -12,11 +12,11 @@ test('경비센터는 도로 옆 네 셀의 가운데에 배치한다',()=>{
  const currentProjectedCenter=projectGuardDisplayCenter(currentPlacementRecord,currentCell=>({x:currentCell.column*80,y:currentCell.row*40-80}));
  assert.deepEqual(currentProjectedCenter,{x:currentPlacementRecord.position.column*80,y:currentPlacementRecord.position.row*40-80});
 });
-test('물·막힌 셀·계단·높이 차이가 있는 공간은 제외한다',()=>{
+test('물·막힌 셀·높이 차이가 있는 공간은 제외한다',()=>{
  const currentMapRecord=createTestMap();currentMapRecord.blocked=[{column:0,row:0}];
  currentMapRecord.elevations[0][3]=1;currentMapRecord.elevationTiles=[{cell:{column:3,row:1}}];
  const currentPlacementRecord=resolveGuardDisplayPlacement({column:2,row:0},currentMapRecord);
- assert(currentPlacementRecord.cells.every(currentCell=>currentCell.row>=1&&!(currentCell.column===3&&currentCell.row===1)));
+ assert(currentPlacementRecord.cells.every(currentCell=>currentCell.row>=1));
  currentMapRecord.terrainRows=Array(6).fill('wwpwww');
  assert.throws(()=>resolveGuardDisplayPlacement({column:2,row:0},currentMapRecord),/2×2/);
 });

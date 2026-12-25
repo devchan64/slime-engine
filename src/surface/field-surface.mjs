@@ -6,7 +6,6 @@ import {FIELD_RENDER_METRICS} from '../core/render-constants.mjs';
 export {FIELD_RENDER_METRICS} from '../core/render-constants.mjs';
 export {findBridgeSurface,canTraverseBridgeEdge,validateBridgeSurfaces} from './terrain-bridges.mjs';
 import {findBridgeSurface} from './terrain-bridges.mjs';
-const SMOOTH_CITY_ROAD_MAPS=new Set(['saltford']);
 export function readSurfaceHeight(currentCellPosition,currentMapSurface){
  if(currentMapSurface.heightSource)return readSurfaceHeight(currentMapSurface.heightSource.position(currentCellPosition),currentMapSurface.heightSource.surface);
  return findBridgeSurface(currentCellPosition,currentMapSurface)?.elevation??readGroundSurfaceHeight(currentCellPosition,currentMapSurface);
@@ -32,7 +31,7 @@ export function findSurfaceStair(currentCellPosition,currentMapSurface){
 export function projectSurfaceCell(currentCellPosition,currentMapSurface,currentRenderOptions){
  return projectSurfaceVertex({...currentCellPosition,height:(readSurfaceHeight(currentCellPosition,currentMapSurface)-(findSurfaceStair(currentCellPosition,currentMapSurface)?0.5:0))*currentRenderOptions.elevationHeight},currentRenderOptions);
 }
-// 소금여울 운송로는 기존 정수 고도·통행을 유지하고 포장면만 연속 경사로 연결한다.
+// 보정을 요청한 도로는 기존 정수 고도·통행을 유지하고 포장면만 연속 경사로 연결한다.
 export function readRoadSurfaceVertexHeight(currentCellPosition,currentColumnOffset,currentRowOffset,currentMapSurface){
  if(currentMapSurface.heightSource){
   const currentSourceCell=currentMapSurface.heightSource.position(currentCellPosition);
@@ -41,7 +40,7 @@ export function readRoadSurfaceVertexHeight(currentCellPosition,currentColumnOff
  }
  const currentBaseHeight=readGroundSurfaceHeight(currentCellPosition,currentMapSurface);
  const isPavedRoadCell=currentRoadCell=>currentMapSurface.terrainCodes?.[currentMapSurface.terrainRows?.[currentRoadCell.row]?.[currentRoadCell.column]]==='paving';
- if(!SMOOTH_CITY_ROAD_MAPS.has(currentMapSurface.id)||!isPavedRoadCell(currentCellPosition))return currentBaseHeight;
+ if(!currentMapSurface.smoothPavedRoads||!isPavedRoadCell(currentCellPosition))return currentBaseHeight;
  const currentVertexHeights=[];
  for(const currentColumnStep of [0,Math.sign(currentColumnOffset)])for(const currentRowStep of [0,Math.sign(currentRowOffset)]){
   const currentNeighborCell={column:currentCellPosition.column+currentColumnStep,row:currentCellPosition.row+currentRowStep};
