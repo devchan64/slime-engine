@@ -94,3 +94,13 @@ export function resolveFieldActorContactShadow(currentShadowProfileName?:string)
 export const EFFECT_ANIMATION_FRAME_RATE:number;
 /** 효과 애니메이션 한 프레임의 유지 시간(ms). */
 export const EFFECT_ANIMATION_FRAME_DURATION:number;
+
+/**
+ * 맵을 부모 영역 안에 맞출 때 필요한 4:3 렌더 버퍼의 물리 픽셀 크기를 구한다.
+ * @param width - 부모 영역의 CSS 픽셀 폭.
+ * @param height - 부모 영역의 CSS 픽셀 높이.
+ * @param pixelRatio - 물리 픽셀과 CSS 픽셀의 비율. 기본값은 1이다.
+ * @returns 폭을 32px 단위로 올린 640×480부터 1280×960까지의 크기.
+ * @throws 입력이 유한한 양수가 아니면 RangeError가 발생한다.
+ */
+export function resolveMapBufferSize(width:number, height:number, pixelRatio?:number):{width:number;height:number};

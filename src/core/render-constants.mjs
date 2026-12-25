@@ -75,3 +75,18 @@ export function resolveFieldActorContactShadow(currentShadowProfileName='contras
  return {color:FIELD_ACTOR_CONTACT_SHADOW_COLOR,outer:{width:currentShadowWidth,height:currentShadowHeight,alpha:currentShadowProfile.alpha*currentShadowProfile.opacityScale},core:{width:currentShadowWidth*currentShadowProfile.coreScale,height:currentShadowHeight*currentShadowProfile.coreScale,alpha:currentShadowProfile.coreAlpha*currentShadowProfile.opacityScale}};
 }
 export const RENDER_DATA = Object.freeze({ground:'sceneryGroundPosition',depth:'sceneryOriginalDepth',actorVisible:'fieldActorVisibility',selection:'actorSelectionPosition'});
+
+const BUFFER_WIDTH_STEP = 32;
+const MIN_BUFFER_WIDTH = MAP_BUFFER_WIDTH / 2;
+
+/** FIT으로 표시할 물리 픽셀을 덮는 최소 단계로 올려 작은 크기 변화마다 버퍼를 재할당하지 않는다. */
+export function resolveMapBufferSize(width, height, pixelRatio = 1) {
+  if (![width, height, pixelRatio].every(value => Number.isFinite(value) && value > 0)) {
+    throw new RangeError('맵 표시 크기와 픽셀 비율은 유한한 양수여야 합니다.');
+  }
+  const aspect = MAP_BUFFER_WIDTH / MAP_BUFFER_HEIGHT;
+  const displayWidth = Math.min(width, height * aspect);
+  const roundedWidth = Math.ceil(displayWidth * pixelRatio / BUFFER_WIDTH_STEP) * BUFFER_WIDTH_STEP;
+  const bufferWidth = Math.max(MIN_BUFFER_WIDTH, Math.min(MAP_BUFFER_WIDTH, roundedWidth));
+  return {width:bufferWidth, height:bufferWidth / aspect};
+}
