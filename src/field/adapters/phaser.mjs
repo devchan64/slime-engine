@@ -1,3 +1,4 @@
+import {townGround, townShadowTiles} from './town-textures.mjs';
 import {cacheTownGraphicBounds} from './static-graphics.mjs';
 import {RENDER_DATA, FIELD_HEIGHT_CHANGE_STYLE, TERRAIN_DEPTH, TERRAIN_MATERIAL_BOUNDARY_ENABLED, resolveMapRenderOptions, BILLBOARD_RENDER_SCALE, FIELD_ELEVATION_EDGE_STYLE, FIELD_GROUND_EDGE_STYLE, FIELD_MESH_BOUNDARY_STYLE, FIELD_SAFE_TOWER_PROFILE, FIELD_SAFE_AURA_PROFILE, resolveFieldActorContactShadow} from '../../core/render-constants.mjs';
 import {LEGACY_TOWER_TEXTURE} from './legacy-assets.mjs';
@@ -96,12 +97,20 @@ export function drawFieldCellObjects(currentGameScene,currentCellPosition,curren
    }
   }else{
    const currentUvCorners=currentFaceRecord.kind==='tread'?[0,0,1/currentTreadCount,0,1/currentTreadCount,1,0,1]:undefined;
+   const townTile=currentFaceRecord.kind==='ground'&&(currentMapSurface.safeTown||currentMapSurface.renderKind==='town');
+   const drawPanel=(key,depth)=>{
+    if(townTile){
+     const image=townGround(currentGameScene,currentFaceRecord.points,key,depth,currentRenderOptions,drawFieldTexturePanel);
+     if(image)return image;
+    }
+    return drawFieldTexturePanel(currentGameScene,currentFaceRecord.points,key,depth,currentUvCorners);
+   };
    if(currentFaceRecord.kind==='ground'&&currentTextureKeys.underlay){
-    const currentUnderlayPanel=drawFieldTexturePanel(currentGameScene,currentFaceRecord.points,currentTextureKeys.underlay,currentFaceDepth);
+    const currentUnderlayPanel=drawPanel(currentTextureKeys.underlay,currentFaceDepth);
     if(currentHasElevation)markFieldOcclusionObject(currentUnderlayPanel,currentFaceRecord.points);
     currentRenderObjects.push(currentUnderlayPanel);
    }
-   const currentTerrainPanel=drawFieldTexturePanel(currentGameScene,currentFaceRecord.points,currentTextureKey,currentFaceDepth+.001,currentUvCorners);
+   const currentTerrainPanel=drawPanel(currentTextureKey,currentFaceDepth+.001);
    if(currentHasElevation)markFieldOcclusionObject(currentTerrainPanel,currentFaceRecord.points);
    currentRenderObjects.push(currentTerrainPanel);
   }
@@ -209,6 +218,7 @@ export function drawBillboardContactShadow(currentGameScene,currentObjectRecord,
  const currentMapSurface=currentRenderOptions.shadowSurface;
  if(currentMapSurface){
   const currentShadowGraphics=[];
+  const shadowCenters=[];
   const currentOriginHeight=readGroundSurfaceHeight(currentObjectRecord.position,currentMapSurface);
   const currentOuterPoints=currentLayerPolygons[0].points;
   const currentShadowBounds={left:Math.min(...currentOuterPoints.map(currentPointValue=>currentPointValue.x)),right:Math.max(...currentOuterPoints.map(currentPointValue=>currentPointValue.x)),top:Math.min(...currentOuterPoints.map(currentPointValue=>currentPointValue.y)),bottom:Math.max(...currentOuterPoints.map(currentPointValue=>currentPointValue.y))};
@@ -234,11 +244,13 @@ export function drawBillboardContactShadow(currentGameScene,currentObjectRecord,
    if(currentTileGraphic){
     if(currentMapSurface.safeTown || currentMapSurface.renderKind==='town'){
      cacheTownGraphicBounds(currentTileGraphic, currentGroundPoints);
+     if(currentObjectRecord.kind==='ward-tower')shadowCenters.push(currentCenterPoint);
     }
     currentShadowGraphics.push(currentTileGraphic);
    }
   }
-  return {destroy(){for(const currentTileGraphic of currentShadowGraphics)currentTileGraphic.destroy();}};
+  const tiles=townShadowTiles(currentGameScene,currentShadowGraphics,shadowCenters,currentTileWidth,currentTileHeight);
+  return {destroy(){for(const currentTileGraphic of tiles)currentTileGraphic.destroy();}};
  }
  const currentShadowGraphic=currentGameScene.add.graphics().setDepth(currentShadowDepth);
  for(const layer of currentLayerPolygons){
