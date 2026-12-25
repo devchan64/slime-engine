@@ -1,7 +1,7 @@
 import {TERRAIN_STAIR_COUNT} from '../core/render-constants.mjs';
 export {TERRAIN_STAIR_COUNT} from '../core/render-constants.mjs';
 /** 게임과 검수가 함께 사용하는 고도·투영 계약. 엔진과 DOM에 의존하지 않는다. */
-export const FIELD_SURFACE_VERSION = '1.0.6';
+export {ENGINE_VERSION as FIELD_SURFACE_VERSION} from '../version.mjs';
 import {FIELD_RENDER_METRICS} from '../core/render-constants.mjs';
 export {FIELD_RENDER_METRICS} from '../core/render-constants.mjs';
 export {findBridgeSurface,canTraverseBridgeEdge,validateBridgeSurfaces} from './terrain-bridges.mjs';

@@ -19,7 +19,7 @@ export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
 /** 게임은 데이터와 진입점만 제공하고 엔진이 배포 파일 구성과 무결성 기록을 관리한다. */
 export async function buildRenderer({build, kind, version, output, entries}) {
-  if (!entryNames[kind] || !/^\d+\.\d+\.\d+$/.test(version) || phaser.version !== engine.peerDependencies.phaser)
+  if (version !== engine.version || !entryNames[kind] || !/^\d+\.\d+\.\d+$/.test(version) || phaser.version !== engine.peerDependencies.phaser)
     throw Error('렌더러 또는 Phaser 버전 오류');
   const names = entryNames[kind];
   if (Object.keys(entries).length !== names.length || names.some(name => !entries[name]?.entry))
@@ -31,7 +31,8 @@ export async function buildRenderer({build, kind, version, output, entries}) {
     files[name] = sha256(bytes);
   }
   async function bundle(name, {entry, plugins=[], loader={}}) {
-    const result = await build({entryPoints:[entry], bundle:true, write:false, format:'esm',
+    // 임시 작업본의 에셋 심볼릭 링크도 일반 빌드와 같은 상대 경로로 기록한다.
+    const result = await build({entryPoints:[entry], preserveSymlinks:true, bundle:true, write:false, format:'esm',
       platform:'browser', target:'es2022', minify:name==='phaser.mjs', legalComments:'eof', plugins, loader});
     await emit(name, result.outputFiles[0].contents);
   }

@@ -1,6 +1,6 @@
 {
   "name": "@slime/engine",
-  "version": "0.7.2",
+  "version": "1.1.1",
   "private": true,
   "type": "module",
   "license": "SEE LICENSE IN LICENSE",
@@ -36,7 +36,7 @@
     "./renderers": "./scripts/renderers.mjs"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node scripts/generate-version.mjs && tsc -p tsconfig.json",
     "prepack": "npm run build",
     "test": "npm run build && node --test tests/*.test.mjs",
     "release": "npm test && node scripts/release.mjs"

@@ -6,6 +6,7 @@ SLIME 게임과 개발 도구의 공용 ESM 라이브러리입니다. 최초 이
 
 [개체 방향과 셀 애니메이션](docs/actor-animation.md)
 [렌더러 버전 통합 관리](docs/renderer-versions.md)
+[1.1.x 전환 검토 기록](docs/renderer-unification-r1.md)
 
 ## 개발과 배포
 
@@ -36,7 +37,7 @@ npm pack --dry-run
 
 리소스 URL, 게임 상태, 카탈로그와 번역은 호출자가 제공합니다. 애플리케이션 소스를 직접 참조하지 않습니다.
 
-배포 시 패키지 버전을 올리고 필드 배포 계약이 변경되면 FIELD_RENDERER_VERSION도 갱신합니다. 소비 저장소에서 생성한 tgz를 vendor에 넣고 npm install로 잠금 파일을 갱신합니다. npm 레지스트리 게시를 막기 위해 private 설정을 유지합니다.
+배포 버전은 package.json에서 관리합니다. npm run build는 npm 잠금과 버전을 대조하고 FIELD_RENDERER_VERSION과 FIELD_SURFACE_VERSION의 공통 값을 생성합니다. 소비 저장소에서 생성한 tgz를 vendor에 넣고 npm install로 잠금 파일을 갱신합니다. npm 레지스트리 게시를 막기 위해 private 설정을 유지합니다.
 
 ## 0.2.0 연동
 
@@ -54,7 +55,7 @@ npm pack --dry-run
 
 Node.js 22에서 `npm ci` 후 `npm run release`를 실행합니다. 테스트가 통과하면 `releases/<버전>/`에 npm 패키지와 브라우저용 ESM 모듈, 공유 청크, 라이선스, SHA-256 목록을 생성합니다. 같은 버전의 기존 파일은 다른 내용으로 덮어쓰지 않습니다. ESM 파일은 공유 청크와 함께 전달합니다. 이 명령은 외부에 게시하지 않습니다.
 
-게임은 고정한 npm 패키지의 Node 전용 `@slime/engine/renderers`에 esbuild와 게임별 진입점 및 로더를 제공합니다. 엔진은 필드·전투 배포 파일, Phaser 라이선스, 렌더링 치수와 해시를 기록합니다. 어댑터의 버전은 엔진 버전과 별도로 관리합니다. 검수용 게임 데이터는 독립 릴리스에 들어가지 않습니다.
+게임은 고정한 npm 패키지의 Node 전용 `@slime/engine/renderers`에 esbuild와 게임별 진입점 및 로더를 제공합니다. 엔진은 필드·전투 배포 파일, Phaser 라이선스, 렌더링 치수와 해시를 기록합니다. 1.1.0부터 필드·마을·전투·표면은 엔진과 동일한 패키지 버전을 사용합니다. 다른 번호를 요청한 빌드는 파일 생성 전에 중단합니다. 검수용 게임 데이터는 독립 릴리스에 들어가지 않습니다.
 
 ## 배경음악
 
