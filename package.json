@@ -1,6 +1,6 @@
 {
   "name": "@slime/engine",
-  "version": "0.6.1",
+  "version": "0.7.1",
   "private": true,
   "type": "module",
   "license": "SEE LICENSE IN LICENSE",
@@ -12,6 +12,7 @@
   "exports": {
     "./audio": "./dist/audio/index.js",
     "./maze": "./dist/maze/index.js",
+    "./story": "./dist/story/index.js",
     "./field/bridge-geometry": "./src/field/bridge-geometry.mjs",
     "./field": "./src/field/field-renderer.mjs",
     "./field/guard-placement": "./src/field/guard-placement.mjs",

@@ -20,6 +20,8 @@ npm pack --dry-run
 
 | 진입점 | 기능 |
 |---|---|
+| @slime/engine/story | 대사 진행, 책갈피, 자동 재생 대기 시간 |
+| @slime/engine/maze | 미로 배우와 카메라 연출 |
 | @slime/engine/audio | 브라우저 배경음악 반복 재생, 음량, 자동재생 재시도와 수명 관리 |
 | @slime/engine/core | 렌더링 상수 |
 | @slime/engine/surface | 높이와 투영, 교량 및 다층 이동 계산 |
@@ -76,3 +78,15 @@ music.update('/audio/field.mp3', 0.5);
 ## 미로 연출
 
 0.6.0부터 `@slime/engine/maze`의 `sampleMazeStage(stage, elapsedMs)`는 완료 이력과 현재 명령을 받아 미로 칸 좌표의 배우와 카메라 상태를 계산합니다. 경로에는 출발점 이후의 좌표를 넣습니다. 기준점, 경로 또는 선행 등장이 빠지면 오류로 중단합니다. `playMazeStage(stage, draw, complete)`는 현재 명령만 재생하며 대기 중에는 완료를 호출하지 않습니다. 화면 해제 시 반환된 취소 함수를 호출하세요.
+
+## 대사 재생
+
+0.7.0부터 `@slime/engine/story`에서 화면과 독립적으로 대사를 진행합니다.
+`openReading(key, {memory, storage})`에 사용자와 장면 요청을 구별하는 키를 전달합니다.
+`memory`는 current 필드를 가진 참조이고 `storage`는 저장 키와 저장소를 반환하는 open 함수를 받습니다. 둘 다 선택 사항입니다.
+`restore()`는 메모리를 먼저 읽고 일치하는 기록이 없으면 저장소를 조회합니다. 읽기 실패 시 0을 반환합니다.
+`save(page)`는 0부터 시작하는 정수 위치를 기록하며 저장소 쓰기가 실패해도 메모리 기록은 유지합니다.
+`readingFrame(turns, page)`의 nextPage가 null이면 대사가 끝나 원래 장면으로 진행할 수 있습니다.
+`readingDelayMs(line, speed)`는 기본 1800ms와 UTF-16 코드 단위당 85ms를 더해 양수 배속으로 나눕니다. 잘못된 저장 위치와 배속은 RangeError로 거부합니다.
+
+0.7.1부터 `ReadingPlayback.forScope(previous, scope)`에 이전 재생기와 연출 구간 키를 전달합니다. 같은 키이면 자동 재생 여부와 배속(1, 1.5, 2배)을 유지합니다. 키가 바뀌면 수동 1배로 시작하고 undefined를 전달하면 구간을 종료합니다. 타이머와 문장 위치는 공유하지 않습니다.
