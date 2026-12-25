@@ -1,3 +1,4 @@
+import {cacheTownGraphicBounds} from './static-graphics.mjs';
 // 확대 시에도 타일 윤곽을 유지하고 인접 프레임의 색 번짐을 막는다.
 const SCALE = 2;
 const BORDER = 2;
@@ -86,6 +87,8 @@ function bake(scene, width, height, draw, dispose) {
     place(center, depth) {
       const image = scene.add.image(center.x, center.y, slot.texture, slot.frame)
         .setScale(1 / SCALE).setDepth(depth);
+      const dx = width / (2*SCALE), dy = height / (2*SCALE);
+      cacheTownGraphicBounds(image, [{x:center.x-dx,y:center.y-dy},{x:center.x+dx,y:center.y+dy}]);
       references++;
       image.once('destroy', () => {
         if (--references) return;
@@ -130,7 +133,7 @@ export function townGround(scene, points, key, depth, options, createPanel) {
   return sizes.get(size).place(center, depth);
 }
 
-/** 건물 경계를 넘어 그림자 조각을 공유 페이지에 배치하되 칸별 깊이는 보존한다. */
+/** 건물과 소품의 그림자 조각을 공유 페이지에 배치하되 칸별 깊이는 보존한다. */
 export function townShadowTiles(scene, graphics, centers, width, height) {
   if (!graphics.length || graphics.length !== centers.length ||
       !canBake(scene, width*SCALE, height*SCALE)) return graphics;

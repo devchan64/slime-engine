@@ -243,8 +243,8 @@ export function drawBillboardContactShadow(currentGameScene,currentObjectRecord,
    }
    if(currentTileGraphic){
     if(currentMapSurface.safeTown || currentMapSurface.renderKind==='town'){
+     shadowCenters.push(currentCenterPoint);
      cacheTownGraphicBounds(currentTileGraphic, currentGroundPoints);
-     if(currentObjectRecord.kind==='ward-tower')shadowCenters.push(currentCenterPoint);
     }
     currentShadowGraphics.push(currentTileGraphic);
    }

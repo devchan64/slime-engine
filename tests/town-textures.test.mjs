@@ -104,3 +104,20 @@ test('페이지가 가득 차면 다음 장을 쓰고 남은 장만 복원한다
   tiles[2].emit('destroy');
   assert.equal(renderer.listenerCount('restorewebgl'),0);
 });
+
+test('고정 타일은 카메라 밖에서만 제외하고 이동 후 재사용한다',()=>{
+  const {scene,draws}=fixture();
+  const addImage=scene.add.image;
+  scene.add.image=(...args)=>Object.assign(addImage(...args),{visible:true,willRender(){return this.visible;}});
+  const shadow={depth:1,setScale(){},removeFromDisplayList(){},destroy(){}};
+  const [tile]=townShadowTiles(scene,[shadow],[{x:100,y:50}],80,40);
+  scene.events.emit('prerender');
+  const camera={zoom:1,worldView:{left:0,top:0,right:55,bottom:60}};
+  assert.equal(tile.willRender(camera),false);
+  camera.worldView.right=61;
+  assert.equal(tile.willRender(camera),true);
+  tile.visible=false;
+  assert.equal(tile.willRender(camera),false);
+  assert.equal(draws.length,1);
+  tile.emit('destroy');
+});

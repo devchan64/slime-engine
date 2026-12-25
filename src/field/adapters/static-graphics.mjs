@@ -1,4 +1,4 @@
-// 월드 좌표로 한 번 만든 지면 선과 타일별 그림자에만 적용한다.
+// 월드 좌표로 한 번 만든 지면 선과 고정 타일 이미지, 그림자에만 적용한다.
 // 장면 객체의 visible을 변경하지 않아 카메라별 필터와 별도 렌더 패스를 보존한다.
 export function cacheTownGraphicBounds(graphic, points) {
   if (typeof graphic.willRender !== 'function') return graphic;
