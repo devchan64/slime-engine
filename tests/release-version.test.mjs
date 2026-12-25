@@ -28,3 +28,22 @@ test('임시 작업본과 일반 빌드는 에셋의 논리 경로를 공통으�
   };
   await assert.rejects(buildRenderer(options), error => error === stop);
 });
+
+test('배포 모듈은 외부 맵과 분리되고 공개 호출과 객체 키를 유지한다', async () => {
+  const {build} = await import('esbuild');
+  const {buildDistribution} = await import('@slime/engine/renderers');
+  const source = '/*! license */ export function readPosition(record) { const currentPosition = record.position; return currentPosition.column; }';
+  const files = await buildDistribution(build, {
+    stdin: {contents:source, sourcefile:'position.ts', loader:'ts'}, outfile:'position.mjs',
+  });
+  const code = files.find(file=>file.path.endsWith('.mjs')).text;
+  const map = JSON.parse(files.find(file=>file.path.endsWith('.map')).text);
+  assert.ok(code.length < source.length);
+  assert.match(code,/license/);
+  assert.doesNotMatch(code,/sourceMappingURL|currentPosition/);
+  assert.equal(map.sourcesContent,undefined);
+  assert.ok(map.mappings.length);
+  const api = await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+  assert.deepEqual(Object.keys(api),['readPosition']);
+  assert.equal(api.readPosition({position:{column:17}}),17);
+});
