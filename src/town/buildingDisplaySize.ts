@@ -10,6 +10,7 @@ export function calculateBuildingDisplaySize(currentBaseWidth:number,currentImag
 import type {SurfacePosition as Position} from '@slime/engine/surface';
 
 // 화면 전면부터 시계 방향으로 점유 영역의 꼭짓점을 나열한다.
+/** 건물 점유 셀의 원점·폭·높이와 90도 회전 횟수에 따라 전후좌우 모서리를 구한다. */
 export function buildingViewCorners(origin:Position,width:number,height:number,rotation:number){
  const left=origin.column-.5,top=origin.row-.5,right=left+width,bottom=top+height;
  const corners=[{column:right,row:bottom},{column:left,row:bottom},{column:left,row:top},{column:right,row:top}];

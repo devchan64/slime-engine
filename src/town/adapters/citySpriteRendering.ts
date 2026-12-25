@@ -10,6 +10,7 @@ import {resolveBuildingEntranceMarker} from '../buildingEntranceMarker.js';
 import {preserveSceneryDepthOrder} from '../sceneryDepthOrder.js';
 
 
+/** 마을 건물의 표시 이미지와 배치에 필요한 스프라이트 정보. */
 export type BuildingSprite = {
  id: string; origin: Position; width: number; height: number; entrance: Position;
  sprite: {
@@ -23,6 +24,7 @@ export type BuildingSprite = {
 
 const BUILDING_FOOTPRINT_MARGIN = 1.04;
 type CityScreenPoint = {x:number;y:number};
+/** 마을에서 건물을 식별하고 선택할 때 쓰는 화면 영역. */
 export type CityBuildingRegion = {appliedTextureIdentifiers:string[];position:Position;depth:number;polygons:Phaser.Geom.Polygon[];entranceMarker?:Phaser.GameObjects.Container;left:number;right:number;top:number;bottom:number};
 
 /** 건물의 깊이는 점유 영역의 셀 최대값이 아니라 실제 전면 접지 앵커를 기준으로 정렬한다. */

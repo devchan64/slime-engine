@@ -1,5 +1,6 @@
 import {BILLBOARD_RENDER_SCALE as TERRAIN_EFFECT_RENDER_SCALE, EFFECT_ANIMATION_FRAME_RATE} from '../core/render-constants.mjs';
 
+/** 발광 효과 한 주기를 구성하는 프레임 수. */
 export const TERRAIN_GLOW_FRAME_COUNT = 8;
 const TERRAIN_MOTH_DRIFT_RATIO = .065;
 const TERRAIN_MOTH_BOB_RATIO = .035;
@@ -25,6 +26,7 @@ export function sampleMothAnimationFrame(currentElapsedMilliseconds,currentFligh
 }
 
 
+/** 경과 시간(ms)에 따른 광원 또는 나방의 상대 위치와 표시 정보를 반환한다. 다른 종류는 예외를 낸다. */
 export function sampleTerrainEffectFrame(currentEffectRecord, currentElapsedMilliseconds) {
  const currentTimePhase = currentElapsedMilliseconds / currentEffectRecord.periodMs * TERRAIN_EFFECT_FULL_CIRCLE;
  const currentSeedPhase = currentEffectRecord.seed * 2.399963229728653;
@@ -41,6 +43,7 @@ export function sampleTerrainEffectFrame(currentEffectRecord, currentElapsedMill
 }
 
 
+/** 대상 경계와 프레임 내부 경계를 맞추도록 이미지 좌상단 위치와 크기를 계산한다. */
 export function calculateEffectFramePlacement(currentTargetBounds,currentFrameBounds){
  const currentFrameWidth=(currentTargetBounds[2]-currentTargetBounds[0])/(currentFrameBounds[2]-currentFrameBounds[0]);
  const currentFrameHeight=(currentTargetBounds[3]-currentTargetBounds[1])/(currentFrameBounds[3]-currentFrameBounds[1]);

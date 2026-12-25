@@ -1,8 +1,11 @@
 import type {MapRotation} from '../camera/rotation.js';
 import type {Direction} from '../animation/cellAnimation.js';
 
+/** 맵 회전 전 열·행의 증가 또는 감소 방향. */
 export type WorldFacing = 'column_positive' | 'column_negative' | 'row_positive' | 'row_negative';
+/** 보드 개체가 사용하는 왼쪽 아래 기본 시트 방향. */
 export const BOARD_ACTOR_SCREEN_DIRECTION = 'down_left' as const;
+/** 인간형 시트의 오른쪽 아래 기본 방향. */
 export const HUMAN_SCREEN_DIRECTION = 'down_right' as const;
 const SUPPORTED_WORLD_FACINGS: readonly WorldFacing[] = ['column_positive', 'column_negative', 'row_positive', 'row_negative'];
 

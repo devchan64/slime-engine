@@ -2,18 +2,22 @@ import {sampleGroundSegment, resumeWalkingPhase, calculateTileMovementProgress} 
 import {screenFacing, type WorldFacing} from './facing.js';
 import type {SurfacePosition as Position} from '@slime/engine/surface';
 type Point = {x:number;y:number;depth:number};
+/** 안정적인 개체 ID와 서버 확정 셀, 투영된 발 위치 및 깊이. */
 export type FieldActor = {id:string;cell:Position;point:Point;serverWorldFacing?:WorldFacing};
 type Track = FieldActor & {movementPathPoints:Point[];segmentWorldFacings:(WorldFacing|undefined)[];started:number;animationStartedAt:number};
 
 /** 서버 확정 인접 이동만 보간한다. 논리 좌표와 이동 판정은 변경하지 않는다. */
 export class FieldMotion {
+  /** 한 칸 이동 시간과 걷기 주기를 밀리초로 받는다. 둘 다 유한한 양수여야 한다. */
   constructor(private readonly segmentDuration:number, private readonly cycleDuration:number) {
     if (![segmentDuration, cycleDuration].every(value => Number.isFinite(value) && value > 0))
       throw new Error('이동 구간과 걷기 주기는 양수여야 합니다.');
   }
   private space='';
   private tracks=new Map<string,Track>();
+  /** 공간 식별자와 모든 이동 경로를 지운다. */
   clear() { this.space='';this.tracks.clear(); }
+  /** 현재 시각(ms)에 확정된 개체 목록으로 경로를 교체한다. 공간이 바뀌면 보간 이력을 버린다. */
   sync(space:string,actors:FieldActor[],now:number) {
     if(space!==this.space){this.clear();this.space=space;}
     const next=new Map<string,Track>();
@@ -37,6 +41,7 @@ export class FieldMotion {
     }
     this.tracks=next;
   }
+  /** 렌더 시각(ms)에 진행 중인 구간의 논리 방향을 반환한다. 구간이나 방향 정보가 없으면 undefined다. */
   currentWorldFacing(actorStableIdentifier:string,currentRenderTime:number):WorldFacing|undefined {
     const currentMotionTrack=this.tracks.get(actorStableIdentifier);
     if(!currentMotionTrack)return undefined;
@@ -48,15 +53,18 @@ export class FieldMotion {
     if(this.isMovementActive(actorStableIdentifier,currentRenderTime))return undefined;
     return this.tracks.get(actorStableIdentifier)?.serverWorldFacing;
   }
+  /** 걷기 주기의 시작점에서 현재 시각까지 경과한 밀리초를 구한다. 이동 중이 아니면 undefined다. */
   movementElapsedMilliseconds(actorStableIdentifier:string,currentRenderTime:number):number|undefined {
     if(!this.isMovementActive(actorStableIdentifier,currentRenderTime))return undefined;
     return Math.max(0,currentRenderTime-this.tracks.get(actorStableIdentifier)!.animationStartedAt);
   }
+  /** 현재 시각(ms)에 해당 개체의 경로에 남은 이동 구간이 있는지 판정한다. */
   isMovementActive(actorStableIdentifier:string,currentRenderTime:number):boolean {
     const currentMotionTrack=this.tracks.get(actorStableIdentifier);
     if(!currentMotionTrack)return false;
     return currentRenderTime < currentMotionTrack.started + (currentMotionTrack.movementPathPoints.length-1)*this.segmentDuration;
   }
+  /** 확정점에 더할 보간 변위와 깊이 차이를 반환한다. 추적하지 않는 ID는 모두 0이다. */
   offset(id:string,now:number):Point {
     const track=this.tracks.get(id);
     if(!track)return {x:0,y:0,depth:0};

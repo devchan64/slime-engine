@@ -2,12 +2,15 @@ import {BUILDING_RENDER_BLOCK_HEIGHT} from '@slime/engine/core';
 export {BUILDING_RENDER_BLOCK_HEIGHT} from '@slime/engine/core';
 /** 카메라와 무관한 블록 면. 지붕·벽도 이 기하를 사용한다. */
 export type TerrainBlockRecord = {id:string;column:number;row:number;layer:number;offsetHeight:number;height:number;shape:'full'|'ramp';highSide?:'north'|'south'|'east'|'west';material:'wall'|'roof';walkable:boolean};
+/** 블록 면을 구성하는 논리 열·행과 높이. */
 export type BlockVertexPoint = {column:number;row:number;height:number};
+/** 순서가 있는 블록 꼭짓점과 벽·지붕 재질 및 윗면 여부. */
 export type BlockSurfaceFace = {vertices:BlockVertexPoint[];material:'wall'|'roof';top:boolean};
 const BLOCK_LAYER_HEIGHT = 60;
 const BLOCK_CORNER_OFFSETS = [[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]];
 const BLOCK_NEIGHBOR_OFFSETS = [[0,-1],[1,0],[0,1],[-1,0]];
 const BLOCK_HEIGHT_EPSILON = 0.00001;
+/** 블록 내부의 상대 열·행으로 평면 또는 경사면의 높이를 구한다. */
 export function resolveBlockSurfaceHeight(currentBlockRecord:TerrainBlockRecord,currentLocalColumn:number,currentLocalRow:number) {
  const currentBaseHeight=currentBlockRecord.layer*BLOCK_LAYER_HEIGHT+currentBlockRecord.offsetHeight;
  if(currentBlockRecord.shape!=='ramp')return currentBaseHeight+currentBlockRecord.height;
@@ -27,6 +30,7 @@ function clipBlockSurfacePolygon(currentPolygonPoints:BlockVertexPoint[],evaluat
  }
  return resultingPolygonPoints;
 }
+/** 블록별 벽과 지붕 면을 만든다. 중복 ID 등 잘못된 블록 입력은 거부한다. */
 export function buildBlockSurfaceFaces(currentBlockRecords:TerrainBlockRecord[]):BlockSurfaceFace[] {
  const currentCellIndex=new Map<string,TerrainBlockRecord[]>();
  const currentIdentifierSet=new Set<string>();

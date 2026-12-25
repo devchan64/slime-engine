@@ -4,6 +4,7 @@ const HORIZONTAL_MARGIN = 1.15;
 const VERTICAL_MARGIN = 1.35;
 const CENTER = 0.5;
 // 지면과 같은 월드 좌표를 사용해 카메라 이동·줌에서도 풍경과 타일이 함께 움직인다.
+/** 배경 이미지의 크기와 위치를 카메라 표시 영역에 맞춘다. */
 export function fitBackdrop(image: Phaser.GameObjects.Image, camera: Phaser.Cameras.Scene2D.Camera,
   center: { x: number; y: number }, width: number, height: number, tint: number,
   playerFocusPoint?: {x:number;y:number}) {
@@ -12,6 +13,7 @@ export function fitBackdrop(image: Phaser.GameObjects.Image, camera: Phaser.Came
   constrainBackdropCamera(image, camera, playerFocusPoint);
 }
 
+/** 배경 가장자리 밖이 노출되지 않도록 카메라 범위를 제한한다. */
 export function constrainBackdropCamera(image: Phaser.GameObjects.Image, camera: Phaser.Cameras.Scene2D.Camera,
   playerFocusPoint?: {x:number;y:number}) {
   // 축소 시 배경보다 뷰포트가 커지면 양쪽 여백을 균등하게 배치한다.

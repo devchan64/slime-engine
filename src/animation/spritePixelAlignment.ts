@@ -1,3 +1,4 @@
+/** 정점 배열을 제자리에서 평행 이동해 좌상단을 정수 픽셀에 맞춘다. 크기와 UV는 유지한다. */
 export function alignSpriteVertices(
   vertices: [unknown, number, number, number, number, number, number, number, number, ...unknown[]],
 ) {

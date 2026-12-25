@@ -1,9 +1,13 @@
 import type Phaser from 'phaser';
 import {samplePresentationResultTransition, type PresentationHitResult} from '../actionTimeline.js';
 
+/** 타격 직전과 직후의 체력 및 체력 상한. */
 export type BattleHealthChange = {hp:number; maxHp:number; previousHitPoints:number};
+/** 타격 결과를 표시 조각과 체력 문자열로 바꾸는 호출자 제공 서식 함수. */
 export type BattleResultText = {
+  /** 타격 결과를 이름표와 피해·회복 수치 조각으로 구분한다. */
   parts(result:PresentationHitResult): {kind:'label'|'damage'|'healing'; value:string; exit?:boolean}[];
+  /** 현재 체력과 최대 체력을 표시 문자열로 변환한다. */
   health(hp:number, maxHp:number): string;
 };
 
@@ -21,10 +25,13 @@ type VisibleResultRow = {
 export class BattleResultOverlay {
   private visibleResultRows = new Map<Phaser.GameObjects.GameObject, VisibleResultRow>();
 
+  /** 결과 표시를 추가할 장면과 깊이, 문자열 서식을 연결한다. */
   constructor(private scene:Phaser.Scene, private depth:number, private text:BattleResultText) {}
 
+  /** 해당 장면 객체를 이 오버레이가 현재 관리하는지 확인한다. */
   owns(object:Phaser.GameObjects.GameObject) { return this.visibleResultRows.has(object); }
 
+  /** 월드 좌표(px)에 타격 결과를 추가하고 전달한 시각(ms)부터 표시한다. */
   show(result:PresentationHitResult, worldX:number, worldY:number, timestamp:number, hitHealthChange?:BattleHealthChange) {
     const parts = this.text.parts(result);
     if (!parts.length) return;
@@ -98,6 +105,7 @@ export class BattleResultOverlay {
     this.visibleResultRows.set(object, {object, started:timestamp, left, bottom, width, height, rise, displayScale, lostHealthSegment, extraHoldMs:showExitBadge ? 600 : hasDamageValue ? 350 : 0});
   }
 
+  /** 현재 시각(ms)에 따라 결과 행을 이동하고 만료된 행을 해제한다. */
   update(timestamp:number) {
     const camera = this.scene.cameras.main;
     for (const row of this.visibleResultRows.values()) {
@@ -116,6 +124,7 @@ export class BattleResultOverlay {
     }
   }
 
+  /** 화면에 남은 결과 행과 관리 기록을 모두 제거한다. */
   clear() {
     for (const row of this.visibleResultRows.values()) row.object.destroy();
     this.visibleResultRows.clear();

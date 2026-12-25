@@ -4,7 +4,9 @@ import {playActorSpriteFrame,selectActorSpriteAction, type ActorSpriteSheet} fro
 import {transformSpriteHitPoint,type SpriteHitGeometry} from '../actionTimeline.js';
 import {calculatePresentationActorLayout} from '../actionLayout.js';
 
+/** 전투 장면에서 프레임을 조회할 개체 시트. */
 export type BattleActorSheet=ActorSpriteSheet;
+/** 전투자가 표시할 대기·공격·피격 동작. */
 export type BattleActorAction='idle'|'attack'|'hurt';
 
 /** 시트의 출처와 관계없이 게임과 편집기가 같은 객체와 프레임 처리 경로를 쓴다. */
@@ -53,6 +55,7 @@ export function placeBattleActors(options:{width:number;originX:number;ground:nu
   return {actors,approachDistance:composition.approachDistance};
 }
 
+/** 접지선과 몸체 높이(px)를 기준으로 장면에 이름표를 추가한다. */
 export function createBattleActorLabel(scene:Phaser.Scene,options:{x:number;ground:number;baseHeight:number;text:string;side:'ally'|'enemy';zoom:number;depth:number}){
   return scene.add.text(options.x,options.ground+options.baseHeight*0.12,options.text,{fontFamily:'"Pretendard Variable", system-ui, sans-serif',fontSize:`${Math.max(10/options.zoom,options.baseHeight*0.11)}px`,color:options.side==='ally'?'#9eeaff':'#ffbfad',stroke:'#10251b',strokeThickness:3/options.zoom}).setResolution(Math.max(1,options.zoom)).setOrigin(0.5,0).setDepth(options.depth);
 }
@@ -66,6 +69,7 @@ export function selectBattleActorSheet(sheets:{idle:BattleActorSheet;attack?:Bat
   });
 }
 
+/** 시트의 현재 프레임을 이미지에 반영하고 셀 정보를 돌려준다. 텍스처가 없으면 실패한다. */
 export function renderBattleActorFrame(image:Phaser.GameObjects.Image,sheet:BattleActorSheet,elapsed:number,options:{x:number;y:number;scale:number;mirror:boolean}){
   if(!image.scene.textures.exists(sheet.key))throw Error('전투 시트가 로드되지 않았습니다: '+sheet.key);
   const frame=playActorSpriteFrame(image,sheet,elapsed,options.mirror);
@@ -81,13 +85,16 @@ export function renderBattleHitEffect(image:Phaser.GameObjects.Image,options:{vi
   image.setPosition(options.x,y).setDisplaySize(height,height).setAlpha(alpha);
 }
 
+/** 몸체 높이와 진행률을 기준으로 효과의 표시 높이와 세로 위치를 픽셀로 구한다. */
 export function battleEffectFrame(options:{y:number;bodyHeight:number;referenceHeight:number;elapsed:number;duration:number;healing:boolean}){
   const progress=Math.max(0,Math.min(1,options.elapsed/options.duration));
   const height=(options.healing?options.bodyHeight:options.referenceHeight)*(options.healing?1.2:2)*(options.healing?0.85+0.15*progress:0.8+0.2*progress);
   return {height,y:options.y-(options.healing?options.bodyHeight*0.12*progress:0),alpha:options.healing?Math.sin(Math.PI*progress):1-progress};
 }
 
+/** 방어 효과의 전체 재생 시간(ms). */
 export const guardDuration=420;
+/** 기준 위치와 높이(px), 진행률로 방어 윤곽선과 가장자리 및 불투명도를 계산한다. */
 export function guardFrame(x:number,y:number,height:number,progress:number){
   const radius = height * 0.29;
   const opacity = 1 - progress ** 4;
@@ -98,6 +105,7 @@ export function guardFrame(x:number,y:number,height:number,progress:number){
   return {outline,edge,opacity};
 }
 
+/** 전투자의 접지 위치에 맞춰 전달된 그래픽에 그림자를 그린다. */
 export function drawBattleActorShadow(graphics:Phaser.GameObjects.Graphics,options:{x:number;y:number;bodyHeight:number;width:number;height:number;opacity:number}){
   graphics.fillStyle(0x000000,options.opacity).fillEllipse(options.x,options.y,options.bodyHeight*options.width,options.bodyHeight*options.height);
 }

@@ -9,6 +9,7 @@ type Cue = {durationMs?:number} & (
   | {op:'disappear'; actor:string}
   | {op:'camera'; focus:string}
 );
+/** 같은 좌표계로 정의한 카메라·기준점·경로와 완료 명령 이력 및 현재 연출 명령. */
 export interface MazeStage {
   camera:Point;
   anchors:Record<string,Point>;
@@ -16,6 +17,7 @@ export interface MazeStage {
   history:Cue[];
   current:Cue|null;
 }
+/** 미로 배우 한 명의 표시 위치와 방향, 재생 클립 및 불투명도(0~1). */
 export interface MazeActor {
   name:string;
   position:Point;
@@ -29,6 +31,7 @@ function interpolate(from:Point, to:Point, progress:number):Point {
 }
 
 // 완료한 명령은 최종 자세만 복원한다. 현재 명령의 시간만 밀리초로 전달한다.
+/** 완료 명령을 복원하고 현재 명령의 경과 시간(ms)으로 배우와 카메라, 완료 여부를 계산한다. 기준점·배우·경로 누락 시 실패한다. */
 export function sampleMazeStage(stage:MazeStage, elapsedMs:number) {
   const actors = new Map<string,MazeActor>();
   let camera = stage.camera;
@@ -68,6 +71,7 @@ export function sampleMazeStage(stage:MazeStage, elapsedMs:number) {
 }
 
 // 대사 대기 중에는 완료를 보내지 않는다. 화면을 떠날 때 반환된 취소 함수를 호출한다.
+/** 화면 갱신마다 연출을 그린다. 현재 명령이 끝날 때만 완료 콜백을 호출하며 화면을 떠날 때 쓸 취소 함수를 반환한다. */
 export function playMazeStage(stage:MazeStage, draw:(frame:ReturnType<typeof sampleMazeStage>)=>void, complete:()=>void) {
   let start:number|undefined;
   let handle:number;

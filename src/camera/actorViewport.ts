@@ -1,6 +1,9 @@
 import type {ViewBounds} from './viewport.js';
 
-export type ActorEntry<T> = {id:string;x:number;y:number;create:()=>T;signature?:string};
+/** 월드 위치(px)와 생성 함수, 표시 내용의 변경 여부를 구분할 서명. */
+export type ActorEntry<T> = {id:string;x:number;y:number;
+  /** 가시 영역에 들어온 개체의 표시 자원을 만든다. */
+  create:()=>T;signature?:string};
 // 초대형 몸체·이름표·그림자와 인접 타일 이동 보간을 함께 포함한다.
 const ACTOR_MARGIN = 256;
 const BUCKET_SIZE = 256;
@@ -11,6 +14,7 @@ export class ActorWindowCache<T> {
   private visible = new Map<string,T>();
   private previous = '';
   private currentActorEntries = new Map<string,ActorEntry<T>>();
+  /** 초기 개체의 공간 색인을 만들고 표시 자원 폐기 함수를 보관한다. */
   constructor(entries:ActorEntry<T>[], private dispose:(value:T)=>void) {
     this.updateEntries(entries);
   }
@@ -33,6 +37,7 @@ export class ActorWindowCache<T> {
       this.buckets.set(key,bucket);
     }
   }
+  /** 카메라 주변 여백까지 포함해 필요한 개체를 만들고 범위 밖 자원을 폐기한다. */
   sync(bounds:ViewBounds) {
     const firstX=Math.floor((bounds.left-ACTOR_MARGIN)/BUCKET_SIZE);
     const lastX=Math.floor((bounds.right+ACTOR_MARGIN)/BUCKET_SIZE);
@@ -52,6 +57,7 @@ export class ActorWindowCache<T> {
     }
     this.previous=signature;
   }
+  /** 보이는 개체를 폐기하고 이전 표시 영역을 초기화한다. */
   clear() {
     for(const value of this.visible.values())this.dispose(value);
     this.visible.clear();this.buckets.clear();this.currentActorEntries.clear();this.previous='';

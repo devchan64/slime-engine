@@ -6,6 +6,7 @@ export function resolveActionHitTimes(currentFrameDurations:number[],currentHitT
   if(currentHitTimes.some((currentHitTime,currentHitIndex)=>!Number.isFinite(currentHitTime)||currentHitTime<0||currentHitTime>=currentClipDuration||(currentHitIndex>0&&currentHitTime<currentHitTimes[currentHitIndex-1])))throw Error('타격 시점의 범위 또는 순서가 올바르지 않습니다.');
   return currentHitTimes.slice();
 }
+/** 이전 시각 초과, 현재 시각 이하에 통과한 타격의 배열 인덱스를 반환한다. */
 export function collectCrossedHitIndices(currentHitTimes:number[],previousElapsedTime:number,currentElapsedTime:number){
   return currentHitTimes.flatMap((currentHitTime,currentHitIndex)=>currentHitTime>previousElapsedTime&&currentHitTime<=currentElapsedTime?[currentHitIndex]:[]);
 }
@@ -24,6 +25,7 @@ export function sampleBattleActorPlayback(options:{isAttacker:boolean;isTarget:b
   const idleTime=options.isAttacker||options.reactionElapsed===Infinity?options.clipElapsed:Math.max(0,options.reactionElapsed);
   return {attackActive:options.isAttacker&&options.attackActive,hurtActive:options.isTarget&&shouldPlayBattleHurt(options.reactionElapsed,options.hurtDuration,options.outcome),idleTime,attackTime:options.attackElapsed,hurtTime:options.reactionElapsed};
 }
+/** 프레임 내부 기준점과 타격점 및 표시 경계의 픽셀 좌표. */
 export type SpriteHitGeometry={anchorX:number;anchorY:number;hitX:number;hitY:number;width:number;height:number;minimumX?:number;maximumX?:number;minimumY?:number};
 /** 피격점은 프레임 내부 픽셀에서 앵커를 빼고 대상의 실제 배율·반전·회전을 적용한다. */
 export function transformSpriteHitPoint(currentFrameGeometry:SpriteHitGeometry,currentActorTransform:{x:number;y:number;scale:number;rotation:number;flipped:boolean}){
@@ -33,7 +35,9 @@ export function transformSpriteHitPoint(currentFrameGeometry:SpriteHitGeometry,c
   return {x:currentActorTransform.x+currentLocalOffsetX*currentRotationCosine-currentLocalOffsetY*currentRotationSine,y:currentActorTransform.y+currentLocalOffsetX*currentRotationSine+currentLocalOffsetY*currentRotationCosine};
 }
 
+/** 한 타격에 확정된 대상과 결과를 연출에 전달하는 값. */
 export type PresentationHitResult = {id?:string;targetId?:string;outcome?:'hit'|'guarded'|'miss'|'immune'|'healing';targetHealthDepleted?:boolean;damage?:number; healing?:number;visualOnly?:boolean};
+/** 재생 시간축의 타격 시각(ms)과 그때 표시할 결과. */
 export type PresentationHitMarker = {time:number; result:PresentationHitResult};
 /** 연속 피격은 이전 반동 위치에서 이어서 움직이며 누적 변위는 증가시키지 않는다. */
 export function calculatePresentationReactionOffset(currentReactionElapsed:number,currentInitialOffset:number,currentPeakOffset:number,currentRiseDuration:number,currentRecoveryDuration:number):number {
@@ -71,8 +75,10 @@ export function hasPresentationPlaybackCompleted(currentElapsedTime:number,curre
 }
 
 
+/** 결과 문구의 등장·유지·소멸 시간(ms). */
 export const RESULT_TEXT_TIMING = {appearMs:80, holdMs:400, fadeMs:220} as const;
 
+/** 경과 시간과 추가 유지 시간(ms)으로 문구의 불투명도와 상승 진행률을 구한다. */
 export function samplePresentationResultTransition(elapsed:number, extraHoldMs=0){
   const {appearMs, holdMs, fadeMs} = RESULT_TEXT_TIMING;
   const riseProgress = Math.max(0, Math.min(1, (elapsed - appearMs - holdMs - extraHoldMs) / fadeMs));
@@ -86,6 +92,7 @@ export function presentationContactTime(durations:number[],humanSlash:boolean,co
   return durations.slice(0,contactFrameIndex??(humanSlash?16:4)).reduce((sum,duration)=>sum+duration,0);
 }
 
+/** 확정 타격을 접촉 프레임에 맞춰 시각과 공격 시작점을 계산한다. 결과가 비거나 다중 접촉 수가 맞지 않으면 실패한다. */
 export function alignHitMarkers(options:{
   frameDurations:number[]; hasAttackClip:boolean; humanSlash:boolean;
   contactFrameIndex?:number; contactFrameIndices?:number[];

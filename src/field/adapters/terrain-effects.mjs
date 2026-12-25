@@ -128,6 +128,7 @@ function mountTerrainGlowSprite(currentSceneInstance,currentMapRecord,currentEff
  return currentGlowSprite;
 }
 const TERRAIN_MOTH_DRAW_PROFILE = Object.freeze({wingWidth:4,wingHeight:2.5,wingOffset:2,bodyWidth:1,bodyHeight:3});
+/** 맵 효과를 장면에 추가하고 생성한 그래픽을 반환한다. 연결 대상이 없거나 좌표가 맵 밖이면 예외를 낸다. */
 export function mountTerrainEffectLayer(currentSceneInstance,currentMapRecord,currentProjectPosition) {
  const currentEffectRecords=currentMapRecord.terrainEffects??[];
  if(!currentEffectRecords.length)return [];

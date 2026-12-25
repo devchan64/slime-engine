@@ -11,6 +11,7 @@ export function resolveMapTileSize(currentMapSurface: {safeTown?: boolean;render
   return {width:currentRenderOptions.tileWidth,height:currentRenderOptions.tileHeight};
 }
 
+/** 원본이 한 변 64·128·256·512px인 정사각형인지 검사하고 불일치 시 예외를 낸다. */
 export function validateTerrainSourceDimensions(currentSourceKey: string, currentSourceWidth: number, currentSourceHeight: number) {
   if (currentSourceWidth !== currentSourceHeight || !GAME_TILE_SOURCE_SIZES.includes(currentSourceWidth)) {
     throw new Error(`타일 원본 크기 오류: ${currentSourceKey}는 64×64px, 128×128px, 256×256px 또는 512×512px여야 합니다. 실제 ${currentSourceWidth}×${currentSourceHeight}px.`);

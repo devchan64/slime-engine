@@ -1,7 +1,9 @@
 import {createAudio, currentPage} from './adapters/browser.js';
+/** 반복 음원의 대기·재생·권한 차단·오류 상태 값. */
 export const MusicStatus = {
   idle: 'idle', playing: 'playing', blocked: 'blocked', error: 'error',
 } as const;
+/** 음악 재생기가 외부에 알리는 상태 값의 합집합. */
 export type MusicStatus = typeof MusicStatus[keyof typeof MusicStatus];
 
 const Events = {pointer: 'pointerdown', key: 'keydown', visibility: 'visibilitychange'} as const;
@@ -93,5 +95,12 @@ export function createMusicPlayer(onStatus: (status: MusicStatus) => void,
   page.addEventListener(Events.pointer, resume);
   page.addEventListener(Events.key, resume);
   page.addEventListener(Events.visibility, syncVisibility);
-  return {update, resume, dispose};
+  return {
+    /** 음원 URL과 음량을 적용한다. 0은 일시정지이며 0~1 밖의 음량은 RangeError를 낸다. */
+    update,
+    /** 현재 페이지에서 재생할 수 있으면 재생을 시도하고 권한 차단이나 실패를 상태로 알린다. */
+    resume,
+    /** 페이지 이벤트를 분리하고 음원을 비운다. 이후 업데이트는 무시한다. */
+    dispose,
+  };
 }

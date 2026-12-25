@@ -10,6 +10,7 @@ export function retimeActorClip(currentAnimationClip:CellClip,playbackFrameRate:
   }))};
 }
 
+/** 시트 메타데이터를 검증한 뒤 지정 FPS로 클립 시간을 다시 계산한다. 잘못된 데이터나 속도는 예외를 낸다. */
 export function createBoardActorAnimation(sourceAnimationMetadata:unknown,playbackFrameRate:number):CellAnimation {
   const validatedAnimationData=validateCellAnimation(sourceAnimationMetadata);
   return new CellAnimation({...validatedAnimationData,

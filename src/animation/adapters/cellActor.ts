@@ -4,6 +4,7 @@ import { CellAnimation, type Direction } from '../cellAnimation.js';
 const bindings = new WeakMap<Phaser.Textures.Texture, string>();
 const frameName = (animation: CellAnimation, id: string) => `cell:${animation.data.animationId}@${animation.data.version}:${id}`;
 
+/** 실제 이미지와 시트의 픽셀 크기가 다르면 진단용 Error를 반환하고 같으면 undefined를 반환한다. */
 export function cellSheetMismatch(key:string, animation:CellAnimation, source:{width:number;height:number}) {
   const {animationId,version,sheet}=animation.data;
   if (source.width===sheet.width && source.height===sheet.height) return;
@@ -33,6 +34,7 @@ export function bindCellTexture(scene: Phaser.Scene, key: string, animation: Cel
 type Options = { x: number; y: number; scale: number; action: string; direction: Direction };
 /** 맵과 전투가 공유할 표현 전용 어댑터. image 위치·깊이는 호출자가 관리한다. */
 export class CellActor {
+  /** 현재 셀을 표시하는 Phaser 이미지. */
   readonly image: Phaser.GameObjects.Image;
   private clipId: string;
   private startedAt: number;
@@ -45,7 +47,10 @@ export class CellActor {
     this.scene.events.off('update', this.advance);
     this.scene.events.off('shutdown', this.shutdown);
   };
-  constructor(private scene: Phaser.Scene, private key: string, readonly animation: CellAnimation, options: Options) {
+  /** 장면의 텍스처에 셀을 등록하고 이미지를 만든다. 미로딩·크기 불일치·프레임 충돌 시 예외를 낸다. */
+  constructor(private scene: Phaser.Scene, private key: string,
+    /** 현재 텍스처에 바인딩된 클립과 셀 프레임의 조회기. */
+    readonly animation: CellAnimation, options: Options) {
     if (![options.x, options.y, options.scale, scene.time.now].every(Number.isFinite) || options.scale <= 0)
       throw new Error('셀 개체의 위치·크기·시각이 올바르지 않습니다.');
     this.clipId = animation.clip(options.action, options.direction);
@@ -57,6 +62,7 @@ export class CellActor {
     this.scene.events.once('shutdown', this.shutdown);
     this.update(this.startedAt);
   }
+  /** 동작과 방향으로 클립을 선택한다. 같은 클립을 처음부터 재생하려면 restart를 켠다. 제거 후 호출하면 실패한다. */
   play(action: string, direction: Direction, restart = false) {
     if (this.disposed) throw new Error('제거된 셀 개체는 재생할 수 없습니다.');
     const next = this.animation.clip(action, direction);
@@ -66,12 +72,14 @@ export class CellActor {
     }
     this.update(this.scene.time.now);
   }
+  /** 장면 시각(ms)에 맞는 프레임으로 이미지를 갱신한다. 재생 시작보다 이른 시각은 거부한다. 제거된 개체는 건너뛴다. */
   update(now: number) {
     if (this.disposed) return;
     const sample = this.animation.sample(this.clipId, now - this.startedAt), frame = sample.frame;
     this.image.setTexture(this.key, frameName(this.animation, frame.frameId))
       .setOrigin(frame.anchor.x / frame.rect.width, frame.anchor.y / frame.rect.height);
   }
+  /** 표시 이미지를 해제한다. 여러 번 호출해도 안전하다. */
   destroy() {
     if (this.disposed) return;
     this.detach();

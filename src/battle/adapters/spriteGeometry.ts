@@ -1,6 +1,7 @@
 import type {SpriteHitGeometry} from '../actionTimeline.js';
 import type {CellAnimation} from '../../animation/cellAnimation.js';
 const SAMPLE_STEP=2, ALPHA_THRESHOLD=48;
+/** 전투 시트에서 기준점과 타격 위치를 계산할 프레임 기하 정보를 읽는다. */
 export function readBattleSpriteGeometry(source:HTMLImageElement,animation:CellAnimation):Map<string,SpriteHitGeometry>{
     const currentReadCanvas=document.createElement('canvas');currentReadCanvas.width=source.width;currentReadCanvas.height=source.height;
     const currentReadContext=currentReadCanvas.getContext('2d',{willReadFrequently:true});if(!currentReadContext)throw Error('스프라이트 피격점 분석 캔버스 생성 실패');

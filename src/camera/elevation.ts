@@ -6,22 +6,33 @@ import {findSurfaceStair,readSurfaceHeight} from '@slime/engine/surface';
 import {type TerrainBridge} from '@slime/engine/surface/terrain-bridges';
 import type {SurfacePosition as Position} from '@slime/engine/surface';
 
+/** 지형의 두 셀을 연결하는 시작점과 끝점 및 선택적 식별자. */
 export type TerrainLink = { start: Position; end: Position; id?: string;
   kind?: 'stairs' | 'ladder'; asset?: 'stone-stairs' | 'timber-ladder' };
+/** 계단이 차지하는 셀과 낮은 쪽 이웃을 지정하는 지형 타일. */
 export type ElevationTile = {id:string;kind:'stairs';asset:'stone-step-tile';cell:Position;lower:Position};
+/** 카메라 투영에 필요한 맵 크기와 고도, 회전 전 원본 참조. */
 export type Surface = Pick<import('@slime/engine/surface').SurfaceRecord,'bridgeTextureKeys'|'smoothPavedRoads'|'terrainRows'|'terrainCodes'> & { ambientTint?:string; terrainEffects?:import('@slime/engine/field').TerrainEffectRecord[]; objects?:import('@slime/engine/field').FieldSceneryRecord[]; renderKind?:'field'|'town'|'battle'; bridges?:TerrainBridge[]; terrainMovementVersion?:1|2; columns: number; rows: number; safeTown?: boolean; elevations?: number[][];
-  heightSource?: { surface: Surface; position: (p: Position) => Position };
+  heightSource?: { surface: Surface;
+  /** 현재 셀을 고도 원본의 셀로 역변환한다. */
+  position: (p: Position) => Position };
   ramps?: TerrainLink[]; elevationTiles?: ElevationTile[];
   elevationTileIndex?: ReadonlyMap<string, ElevationTile> };
+/** 고도 한 단계가 화면 위로 이동하는 픽셀 수. */
 export const ELEVATION_STEP = MAP_ELEVATION_HEIGHT;
+/** 기본 타일의 투영 폭과 높이(px). */
 export const CELL_WIDTH = MAP_TILE_WIDTH, CELL_HEIGHT = MAP_TILE_HEIGHT;
+/** 높이 0인 지면 아래에 표시하는 판 두께(px). */
 export const BASE_THICKNESS = MAP_BASE_THICKNESS;
+/** 열과 행이 모두 정수이며 맵 경계 안에 있는지 검사한다. */
 export const inBounds = (p: Position, map: Surface) => Number.isInteger(p.column) && Number.isInteger(p.row) && p.column >= 0 && p.row >= 0 && p.column < map.columns && p.row < map.rows;
+/** 회전 원본까지 따라가 셀 고도를 읽는다. 범위 밖이면 0이다. */
 export const heightAt = (p: Position, map: Surface): number => {
   if (!inBounds(p,map)) return 0;
   if (map.heightSource) return heightAt(map.heightSource.position(p), map.heightSource.surface);
   return readSurfaceHeight(p,map);
 };
+/** 열과 행의 합으로 지형 그리기 순서에 사용할 깊이를 계산한다. */
 export const cellDepth = (p: Position) => TERRAIN_DEPTH.base + (p.column + p.row) * TERRAIN_DEPTH.stride;
 /** 안내 표시는 가장 앞쪽 셀의 지형·개체보다 위에 둔다. */
 export const mapAnnotationDepth = (map: Surface) => Math.max(TERRAIN_DEPTH.annotation,
@@ -33,6 +44,7 @@ function resolveSurfaceRenderOptions(currentMapSurface:Surface){
   const currentTileDimensions=resolveMapTileSize(currentMapSurface);
   return {tileWidth:currentTileDimensions.width,tileHeight:currentTileDimensions.height,elevationHeight:ELEVATION_STEP,baseThickness:BASE_THICKNESS,originX:MAP_ORIGIN.x,originY:MAP_ORIGIN.y};
 }
+/** 맵별 타일 크기와 고도를 반영해 셀 중심을 월드 픽셀 좌표로 변환한다. */
 export const project = (currentCellPosition:Position,currentMapSurface:Surface) => {
   const currentProjectedPoint=projectSurfaceCell(currentCellPosition,currentMapSurface,resolveSurfaceRenderOptions(currentMapSurface));
   // 도시 건물 모서리는 소수 좌표이므로 소속 타일의 고도를 적용한다.
@@ -42,10 +54,13 @@ export const project = (currentCellPosition:Position,currentMapSurface:Surface) 
   }
   return currentProjectedPoint;
 };
+/** 계단 면의 투영 꼭짓점과 선택 가능한 윗면 여부. */
 export type TileFace = { points:{x:number;y:number}[]; top:boolean };
+/** 계단과 낮은 이웃의 높이 차를 투영한 윗면과 옆면 목록을 만든다. */
 export function elevationTileFaces(currentStairRecord:ElevationTile,currentMapSurface:Surface):TileFace[]{
   return buildSurfaceStairs(currentStairRecord,currentMapSurface,resolveSurfaceRenderOptions(currentMapSurface));
 }
+/** 지정 셀에서 드러나는 절벽의 투영 다각형을 구한다. */
 export function cliffFaces(currentCellPosition:Position,currentMapSurface:Surface){
   return buildSurfaceCliffs(currentCellPosition,currentMapSurface,resolveSurfaceRenderOptions(currentMapSurface));
 }
@@ -59,6 +74,7 @@ const contains = (x:number,y:number,polygon:{x:number;y:number}[]) => {
 };
 // 앞쪽 지면/절벽부터 검사하므로 가려진 뒤쪽 타일을 선택하지 않는다.
 
+/** 고도 범위 안에서 월드 픽셀을 덮는 셀을 찾는다. 옆면·빈 곳·비유한 좌표는 null이다. */
 export function pickSurface(x:number,y:number,map:Surface,heights:{min:number;max:number}):Position|null {
   const currentPickingPadding = resolveMapTileSize(map).height + BASE_THICKNESS + ELEVATION_STEP;
   if(!Number.isFinite(x)||!Number.isFinite(y))return null;

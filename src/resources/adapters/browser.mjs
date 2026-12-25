@@ -1,3 +1,4 @@
+/** 중단 신호를 감시하며 브라우저 이미지를 비동기로 불러온다. */
 export function loadBrowserResourceImage(currentResourceUrl,currentAbortSignal){
  return new Promise((resolveLoadedImage,rejectImageLoad)=>{
   const currentResourceImage=new Image();

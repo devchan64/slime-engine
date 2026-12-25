@@ -1,18 +1,25 @@
 /** 공개 v2 셀 애니메이션 계약과 시간 기반 재생. 서버 상태를 변경하지 않는다. */
 export const DIRECTIONS = ['down_left', 'down_right', 'up_left', 'up_right'] as const;
+/** 쿼터뷰 시트에서 클립을 선택하는 네 대각 방향. */
 export type Direction = typeof DIRECTIONS[number];
+/** 시트에서 잘라낼 픽셀 영역과 셀 내부 기준점. */
 export type CellFrame = { frameId: string; rect: { x: number; y: number; width: number; height: number }; anchor: { x: number; y: number } };
+/** 동작과 방향별 프레임 순서, 유지 시간(ms), 반복 및 종료 후 전환 규칙. */
 export type CellClip = { clipId: string; action: string; direction: Direction; frames: { frameId: string; durationMs: number }[]; loop: boolean; nextClipId: string | null };
+/** 클립 내 0부터 시작하는 프레임 번호에 연결한 타격 또는 피격 시작 신호. */
 export type CellFrameMarker = {clipId:string;frameIndex:number;type:'hit'|'hurtStart'};
+/** 시트 규격과 프레임, 동작별 클립, 선택적 마커를 포함한 애니메이션 원본. */
 export type CellAnimationData = { animationId: string; version: string; historyId?: string; sheet: { width: number; height: number }; frames: CellFrame[]; clips: CellClip[]; fps?:number; markers?:CellFrameMarker[] };
 /** 클립의 첫 명중 마커. 마커가 없는 기존 시트는 기존 타이밍을 사용한다. */
 export function firstHitMarkerFrame(data:CellAnimationData,clipId:string):number|undefined {
   const indices=(data.markers??[]).filter(marker=>marker.clipId===clipId&&marker.type==='hit').map(marker=>marker.frameIndex);
   return indices.length?Math.min(...indices):undefined;
 }
+/** 지정 클립의 타격 프레임 번호를 오름차순으로 반환한다. 마커가 없으면 빈 배열이다. */
 export function hitMarkerFrames(data:CellAnimationData,clipId:string):number[] {
   return (data.markers??[]).filter(marker=>marker.clipId===clipId&&marker.type==='hit').map(marker=>marker.frameIndex).sort((a,b)=>a-b);
 }
+/** 피격 시작 마커 앞의 프레임 시간을 밀리초로 합산한다. 마커가 없으면 0이며 클립이 없으면 예외를 낸다. */
 export function hurtMarkerOffset(data:CellAnimationData,clipId:string):number {
   const clip=data.clips.find(item=>item.clipId===clipId);
   if(!clip)throw Error('피격 마커의 클립이 없습니다.');
@@ -45,6 +52,7 @@ function freeze<T>(value: T): T {
   return value;
 }
 
+/** 영역·방향·참조·시간·마커를 검사해 동결한 복사본을 반환한다. 계약 위반 시 예외를 낸다. */
 export function validateCellAnimation(value: unknown): CellAnimationData {
   const hasMarkers=!!value&&typeof value==='object'&&Object.hasOwn(value,'markers');
   const hasPlaybackFps=!!value&&typeof value==='object'&&Object.hasOwn(value,'fps');
@@ -115,13 +123,17 @@ export function validateCellAnimation(value: unknown): CellAnimationData {
   return freeze(structuredClone(value as CellAnimationData));
 }
 
+/** 현재 클립 ID와 표시할 셀, 단발 재생 완료 여부. */
 export type CellSample = { clipId: string; frame: CellFrame; completed: boolean };
 type CompiledClip = { data: CellClip; ends: number[]; duration: number };
+/** 검증된 클립을 경과 시간으로 조회하는 셀 애니메이션. 재생 시계는 호출자가 관리한다. */
 export class CellAnimation {
+  /** 검증 후 동결한 애니메이션 메타데이터. */
   readonly data: CellAnimationData;
   private frames: Map<string, CellFrame>;
   private clips = new Map<string, CompiledClip>();
   private actions = new Map<string, string>();
+  /** 입력 데이터를 검증하고 프레임과 클립 조회 색인을 만든다. */
   constructor(value: unknown) {
     this.data = validateCellAnimation(value);
     this.frames = new Map(this.data.frames.map(frame => [frame.frameId, frame]));
@@ -132,11 +144,13 @@ export class CellAnimation {
       this.actions.set(JSON.stringify([clip.action, clip.direction]), clip.clipId);
     }
   }
+  /** 동작과 방향에 대응하는 클립 ID를 반환한다. 미등록 조합은 예외를 낸다. */
   clip(action: string, direction: Direction): string {
     const id = this.actions.get(JSON.stringify([action, direction]));
     if (!id) throw new Error(`등록되지 않은 동작/방향입니다: ${action}/${direction}`);
     return id;
   }
+  /** 0 이상인 경과 시간(ms)으로 반복·후속 클립을 따라간다. 단발 종료 시 마지막 셀을 유지하며 잘못된 시간이나 ID는 거부한다. */
   sample(clipId: string, elapsedMs: number): CellSample {
     if (!Number.isFinite(elapsedMs) || elapsedMs < 0 || elapsedMs > Number.MAX_SAFE_INTEGER) throw new Error('재생 경과 시간이 올바르지 않습니다.');
     let remaining = elapsedMs;
