@@ -23,21 +23,17 @@ export function calculateBattleActorBounds(geometries:Iterable<SpriteHitGeometry
 
 /** 몸체 경계, 초기 간격, 접촉 거리와 접근 거리를 한 화면 구성으로 계산한다. */
 export function calculateBattleComposition(options:{width:number;baseHeight:number;contactBodyGapRatio:number;initialGapViewportRatio:number;actors:{frontDistance?:number;geometries:Iterable<SpriteHitGeometry>;mirror:boolean;scale:number;side:'ally'|'enemy'}[]}){
-  const bounds=options.actors.map(actor=>calculateBattleActorBounds(actor.geometries,actor.mirror,actor.scale,actor.side));
+  const bounds=options.actors.map(actor=>{
+    const measured=calculateBattleActorBounds(actor.geometries,actor.mirror,actor.scale,actor.side);
+    if(actor.frontDistance==null)return measured;
+    if(!Number.isFinite(actor.frontDistance)||actor.frontDistance<0)throw Error('전투 전면 거리 오류');
+    return {...measured,frontOffset:actor.frontDistance*actor.scale};
+  });
   const contactGap=options.baseHeight*options.contactBodyGapRatio;
   const initialGap=Math.max(contactGap,options.width*options.initialGapViewportRatio);
   const layout=calculatePresentationActorLayout(options.width,bounds,initialGap);
   if(bounds.length!==2)return {...layout,approachDistance:0};
-  // 수동 기준이 있는 대치는 준비 시트의 두 전면선을 중앙 간격에 맞춘다.
-  if(bounds[0].side!==bounds[1].side && options.actors.some(actor=>actor.frontDistance!=null)){
-    const positions=bounds.map((bound,index)=>{
-      const actor=options.actors[index], facing=bound.side==='ally'?1:-1;
-      const auto=facing>0?bound.maximumOffsetX:-bound.minimumOffsetX;
-      const front=actor.frontDistance==null?auto:actor.frontDistance*actor.scale;
-      return options.width/2-facing*(initialGap/2+front);
-    });
-    return {...layout,positions,approachDistance:initialGap-contactGap};
-  }
+  if(bounds[0].side!==bounds[1].side)return {...layout,approachDistance:initialGap-contactGap};
   const direction=Math.sign(layout.positions[1]-layout.positions[0]);
   if(!direction)return {...layout,approachDistance:0};
   const attackerEdge=layout.positions[0]+(direction>0?bounds[0].maximumOffsetX:bounds[0].minimumOffsetX)*layout.scale;
@@ -52,7 +48,7 @@ export function placeBattleActors(options:{width:number;originX:number;ground:nu
     const x=options.originX+composition.positions[index],height=actor.height*composition.scale,scale=actor.image.scaleX*composition.scale;
     actor.image.setPosition(x,options.ground).setScale(scale).setData('actorDisplayHeight',height).setData('battleBaseScale',scale);
     actor.label?.setX(x).setScale(composition.scale);
-    return {x,height,scale};
+    return {x,height,scale,frontOffset:composition.frontOffsets?.[index]};
   });
   return {actors,approachDistance:composition.approachDistance};
 }

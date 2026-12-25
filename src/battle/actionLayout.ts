@@ -1,4 +1,4 @@
-type PresentationLayoutActor={side:'ally'|'enemy';minimumOffsetX:number;maximumOffsetX:number};
+type PresentationLayoutActor={side:'ally'|'enemy';minimumOffsetX:number;maximumOffsetX:number;frontOffset?:number};
 const PRESENTATION_EDGE_MARGIN_RATIO=0.08;
 const PRESENTATION_SIDE_CENTER_RATIO={ally:1/3,enemy:2/3} as const;
 /** 몸체의 실제 앵커 상대 경계를 사용하며 같은 진영 지원은 해당 화면 절반에 모은다. */
@@ -21,11 +21,29 @@ export function calculatePresentationActorLayout(currentViewportWidth:number,cur
       return currentAnchorPosition;
     })};
   }
-  // 서로 다른 진영의 앵커는 양쪽 끝에서 같은 거리에 둔다.
-  const anchorMargin=currentViewportWidth*PRESENTATION_SIDE_CENTER_RATIO.ally;
-  // 체급마다 화면 전체를 축소하면 상대편과 높이 기준선의 관계도 바뀐다.
-  // 대치 장면은 고정된 160px 기준 배율을 유지하고 시트 경계에 따라 재축소하지 않는다.
-  return {scale:1,positions:currentActorBounds.map(actor=>actor.side==='ally'?anchorMargin:currentViewportWidth-anchorMargin)};
+  // 대치는 신장을 유지하고 준비 자세의 전면선을 화면 중앙 양쪽에 맞춘다.
+  const frontOffsets=currentActorBounds.map(actor=>actor.frontOffset ?? (actor.side==='ally'?actor.maximumOffsetX:-actor.minimumOffsetX));
+  const positions=currentActorBounds.map((actor,index)=>{
+    const facing=actor.side==='ally'?1:-1;
+    const front=frontOffsets[index];
+    if(!Number.isFinite(front))throw Error('전투 전면선 오류');
+    return currentViewportWidth/2-facing*(currentContactGap/2+front);
+  });
+  return {scale:1,positions,frontOffsets};
+}
+
+/** 등록된 신장 비율(%)을 체급 배율보다 우선하며 둘을 중복 적용하지 않는다. */
+export function battleBodyHeight(reference:number,percent?:number,fallbackRatio=1){
+  const height=percent==null?reference*fallbackRatio:reference*percent/100;
+  if(!Number.isFinite(height)||height<=0||reference<=0)throw Error('전투 신장 입력 오류');
+  return height;
+}
+
+/** 기준선이 있는 시트는 원본 신장(px)을 사용하고, 없을 때만 준비 배율과 동작 보정을 사용한다. */
+export function battleSheetScale(height:number,referencePixels:number|undefined,readyScale=1,correction=1){
+  const scale=referencePixels==null?readyScale*correction:height/referencePixels;
+  if(!Number.isFinite(height)||height<=0||!Number.isFinite(scale)||scale<=0)throw Error('전투 시트 배율 오류');
+  return scale;
 }
 
 /** 원본 시선과 원하는 화면 시선이 다를 때만 반전한다. */
