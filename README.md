@@ -5,6 +5,7 @@
 SLIME 게임과 개발 도구의 공용 ESM 라이브러리입니다. 최초 이관 기준은 slime-frontend 21edfd4입니다. 라이선스는 [LICENSE](LICENSE)를 따릅니다.
 
 [개체 방향과 셀 애니메이션](docs/actor-animation.md)
+[렌더러 버전 통합 관리](docs/renderer-versions.md)
 
 ## 개발과 배포
 
