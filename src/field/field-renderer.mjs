@@ -50,3 +50,4 @@ export {buildLayeredTraversal,layeredPositionKey} from '../surface/layered-trave
 export {projectLayeredPosition,pickLayeredPosition} from '../surface/layered-projection.mjs';
 export {calculateEffectFramePlacement,sampleMothAnimationFrame,sampleEffectAnimationFrame,sampleFogAnimationFrame} from './terrain-effects.mjs';
 export {resolveMonsterFieldShadow} from './shadows.mjs';
+export {drawBattleGridTile} from './adapters/static-textures.mjs';

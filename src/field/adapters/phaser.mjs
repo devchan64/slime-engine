@@ -1,5 +1,5 @@
-import {townGround, townShadowTiles} from './town-textures.mjs';
-import {cacheTownGraphicBounds} from './static-graphics.mjs';
+import {cachedGroundTile, cacheShadowTiles} from './static-textures.mjs';
+import {cacheStaticGraphicBounds} from './static-graphics.mjs';
 import {RENDER_DATA, FIELD_HEIGHT_CHANGE_STYLE, TERRAIN_DEPTH, TERRAIN_MATERIAL_BOUNDARY_ENABLED, resolveMapRenderOptions, BILLBOARD_RENDER_SCALE, FIELD_ELEVATION_EDGE_STYLE, FIELD_GROUND_EDGE_STYLE, FIELD_MESH_BOUNDARY_STYLE, FIELD_SAFE_TOWER_PROFILE, FIELD_SAFE_AURA_PROFILE, resolveFieldActorContactShadow} from '../../core/render-constants.mjs';
 import {LEGACY_TOWER_TEXTURE} from './legacy-assets.mjs';
 import {readGroundSurfaceHeight, FIELD_RENDER_METRICS, rotateSurfacePosition, readSurfaceHeight, findSurfaceStair} from '../../surface/field-surface.mjs';
@@ -53,7 +53,7 @@ export function drawFieldElevationOutline(currentGameScene,currentEdgeSegments,c
  synchronizeElevationWidth();
  currentGameScene.events.on('postupdate',synchronizeElevationWidth);
  currentEdgeGraphic.once('destroy',()=>currentGameScene.events.off('postupdate',synchronizeElevationWidth));
- return currentEdgeGraphic;
+ return cacheStaticGraphicBounds(currentEdgeGraphic,currentEdgeSegments.flat());
 }
 
 export function applyTerrainAmbientTint(currentRenderObject,currentMapSurface){
@@ -97,10 +97,9 @@ export function drawFieldCellObjects(currentGameScene,currentCellPosition,curren
    }
   }else{
    const currentUvCorners=currentFaceRecord.kind==='tread'?[0,0,1/currentTreadCount,0,1/currentTreadCount,1,0,1]:undefined;
-   const townTile=currentFaceRecord.kind==='ground'&&(currentMapSurface.safeTown||currentMapSurface.renderKind==='town');
    const drawPanel=(key,depth)=>{
-    if(townTile){
-     const image=townGround(currentGameScene,currentFaceRecord.points,key,depth,currentRenderOptions,drawFieldTexturePanel);
+    if(currentFaceRecord.kind==='ground'){
+     const image=cachedGroundTile(currentGameScene,currentFaceRecord.points,key,depth,currentRenderOptions,drawFieldTexturePanel);
      if(image)return image;
     }
     return drawFieldTexturePanel(currentGameScene,currentFaceRecord.points,key,depth,currentUvCorners);
@@ -182,7 +181,7 @@ export function drawTownMaterialEdges(currentGameScene,currentCellPosition,resol
   if(currentNeighborCell.column<0||currentNeighborCell.row<0||resolveGroundMaterial(currentNeighborCell)===currentMaterialName)return [];
   const currentEdgePoints=currentNeighborOffset.edge.map(currentCornerIndex=>{const [currentColumnOffset,currentRowOffset]=FIELD_CELL_CORNERS[currentCornerIndex];return projectGroundPosition({column:currentCellPosition.column+currentColumnOffset,row:currentCellPosition.row+currentRowOffset});});
   const edge = drawFieldElevationOutline(currentGameScene,[currentEdgePoints],Math.max(resolveGroundDepth(currentCellPosition),resolveGroundDepth(currentNeighborCell))+currentSurfaceDepth+.01,FIELD_GROUND_EDGE_STYLE);
-  return [cacheTownGraphicBounds(edge, currentEdgePoints)];
+  return [edge];
  });
 }
 
@@ -242,14 +241,12 @@ export function drawBillboardContactShadow(currentGameScene,currentObjectRecord,
     currentTileGraphic.fillStyle(BILLBOARD_SHADOW_PROFILE.color,currentLayerPolygon.alpha);currentTileGraphic.fillPoints(currentClippedPoints,true);
    }
    if(currentTileGraphic){
-    if(currentMapSurface.safeTown || currentMapSurface.renderKind==='town'){
-     shadowCenters.push(currentCenterPoint);
-     cacheTownGraphicBounds(currentTileGraphic, currentGroundPoints);
-    }
+    shadowCenters.push(currentCenterPoint);
+    cacheStaticGraphicBounds(currentTileGraphic, currentGroundPoints);
     currentShadowGraphics.push(currentTileGraphic);
    }
   }
-  const tiles=townShadowTiles(currentGameScene,currentShadowGraphics,shadowCenters,currentTileWidth,currentTileHeight);
+  const tiles=cacheShadowTiles(currentGameScene,currentShadowGraphics,shadowCenters,currentTileWidth,currentTileHeight);
   return {destroy(){for(const currentTileGraphic of tiles)currentTileGraphic.destroy();}};
  }
  const currentShadowGraphic=currentGameScene.add.graphics().setDepth(currentShadowDepth);

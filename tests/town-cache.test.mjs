@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {TerrainWindowCache, terrainWindow} from '@slime/engine/camera/viewport';
 import {project} from '@slime/engine/camera/elevation';
-import {cacheTownGraphicBounds} from '../src/field/adapters/static-graphics.mjs';
+import {cacheStaticGraphicBounds} from '../src/field/adapters/static-graphics.mjs';
 
 test('마을 그림자는 카메라별 경계를 검사하고 기존 가시성 및 회전 화면을 보존한다',()=>{
   const graphic = {visible:true,willRender(){return this.visible;}};
   const points = [{x:100,y:20},{x:120,y:40}];
-  cacheTownGraphicBounds(graphic,points);
+  cacheStaticGraphicBounds(graphic,points);
   points.length=0;
   const camera={worldView:{left:0,top:0,right:95,bottom:100},zoom:1};
   assert.equal(graphic.willRender(camera),false);
@@ -39,7 +39,10 @@ test('마을 평지 창은 화면과 겹치는 셀을 유지하고 사각 창 �
       assert.ok(live.has(column+','+row));
   }
   assert.equal(terrainWindow(map,{min:0,max:1},bounds).diagonals,undefined);
-  assert.equal(terrainWindow({...map,safeTown:false},{min:0,max:0},bounds).diagonals,undefined);
+  for(const surface of [{...map,safeTown:false},{columns:80,rows:80}]){
+    assert.deepEqual(terrainWindow(surface,{min:0,max:0},bounds),tiles);
+    assert.equal(terrainWindow({...surface,bridges:[{}]},{min:0,max:0},bounds).diagonals,undefined);
+  }
   cache.clear();
   assert.equal(live.size,0);
 });

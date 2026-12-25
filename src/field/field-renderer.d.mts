@@ -152,3 +152,5 @@ export type BillboardGradient = {shadowGradientStart:number;shadowLengthRatio:nu
 export const BILLBOARD_GRADIENT_DEFAULTS:Readonly<BillboardGradient>;
 /** 바닥 다각형과 중심점(px)을 기준으로 농도가 변하는 빌보드 그림자 레이어를 만든다. */
 export function buildBillboardShadowLayers(points:SurfacePoint[],center:SurfacePoint,settings:Partial<BillboardGradient>,tileHeight?:number):Array<{alpha:number;points:SurfacePoint[]}>;
+/** 전투판의 타일 중심과 깊이에 고정 격자를 배치한다. 반환 객체는 셀을 폐기할 때 함께 제거한다. */
+export function drawBattleGridTile(scene:Phaser.Scene,center:SurfacePoint,dimensions:{width:number;height:number},color:number,depth:number):Phaser.GameObjects.Image|Phaser.GameObjects.Graphics;

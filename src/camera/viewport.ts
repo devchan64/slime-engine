@@ -5,7 +5,7 @@ import { BASE_THICKNESS, ELEVATION_STEP, MAP_ORIGIN, type Surface } from './elev
 export type ViewBounds = {left:number;top:number;right:number;bottom:number};
 /** 표시할 타일의 첫 열·행과 마지막 열·행. */
 export type TileWindow = {firstColumn:number;lastColumn:number;firstRow:number;lastRow:number;
-  /** 평지 마을에서 투영 화면을 포함하는 열·행의 합과 차 범위. */
+  /** 평지에서 투영 화면을 포함하는 열·행의 합과 차 범위. */
   diagonals?: {minSum:number; maxSum:number; minDifference:number; maxDifference:number};
 };
 // 장식과 선 두께, 카메라 이동 직전의 경계를 포함한다.
@@ -33,8 +33,8 @@ export function terrainWindow(surface: Surface, heights: {min:number;max:number}
     firstRow:Math.max(0,Math.floor((sumMin-differenceMax)/2)),
     lastRow:Math.min(surface.rows-1,Math.ceil((sumMax-differenceMin)/2)),
   };
-  // 평지 마을만 사각 창 모서리의 화면 밖 타일을 제외한다. 높이·교량이 있으면 기존 보수적 범위를 쓴다.
-  if (surface.safeTown && heights.min === 0 && heights.max === 0 && !surface.bridges?.length && !surface.elevationTiles?.length) {
+  // 평지에서 사각 창 모서리의 화면 밖 타일을 제외한다. 높이·교량이 있으면 기존 보수적 범위를 쓴다.
+  if (heights.min === 0 && heights.max === 0 && !surface.bridges?.length && !surface.elevationTiles?.length) {
     tiles.diagonals = {
       minSum:Math.floor(sumMin), maxSum:Math.ceil(sumMax),
       minDifference:Math.floor(differenceMin), maxDifference:Math.ceil(differenceMax),

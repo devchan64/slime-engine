@@ -1,4 +1,4 @@
-import {cacheTownGraphicBounds} from './static-graphics.mjs';
+import {cacheStaticGraphicBounds} from './static-graphics.mjs';
 // 확대 시에도 타일 윤곽을 유지하고 인접 프레임의 색 번짐을 막는다.
 const SCALE = 2;
 const BORDER = 2;
@@ -16,11 +16,11 @@ function canBake(scene, width, height) {
 }
 
 // 같은 크기의 지면과 그림자는 한 텍스처를 쓴다. 깊이 정렬은 개별 이미지에 맡긴다.
-function createPage(scene, pages, width, height) {
+function createPage(scene, pages, width, height, singleFrame) {
   const strideX = width + BORDER*2;
   const strideY = height + BORDER*2;
-  const columns = Math.floor(PAGE_SIDE / strideX);
-  const rows = Math.floor(PAGE_SIDE / strideY);
+  const columns = singleFrame ? 1 : Math.floor(PAGE_SIDE / strideX);
+  const rows = singleFrame ? 1 : Math.floor(PAGE_SIDE / strideY);
   const target = scene.make.renderTexture({width:columns*strideX, height:rows*strideY}, false);
   const renderer = scene.game.renderer;
   const slots = new Map();
@@ -74,13 +74,13 @@ function createPage(scene, pages, width, height) {
 }
 
 // 한 프레임을 여러 타일이 참조할 수 있다. 마지막 이미지가 사라지면 칸을 반환한다.
-function bake(scene, width, height, draw, dispose) {
+function bake(scene, width, height, draw, dispose, singleFrame = false) {
   if (!pagesByScene.has(scene)) pagesByScene.set(scene, new Map());
   const sizes = pagesByScene.get(scene);
-  const size = width+'x'+height;
+  const size = width+'x'+height+(singleFrame ? '/grid' : '');
   if (!sizes.has(size)) sizes.set(size, new Set());
   const pages = sizes.get(size);
-  const page = [...pages].find(candidate => candidate.hasSpace) ?? createPage(scene, pages, width, height);
+  const page = [...pages].find(candidate => candidate.hasSpace) ?? createPage(scene, pages, width, height, singleFrame);
   const slot = page.reserve(draw);
   let references = 0;
   return {
@@ -88,7 +88,7 @@ function bake(scene, width, height, draw, dispose) {
       const image = scene.add.image(center.x, center.y, slot.texture, slot.frame)
         .setScale(1 / SCALE).setDepth(depth);
       const dx = width / (2*SCALE), dy = height / (2*SCALE);
-      cacheTownGraphicBounds(image, [{x:center.x-dx,y:center.y-dy},{x:center.x+dx,y:center.y+dy}]);
+      cacheStaticGraphicBounds(image, [{x:center.x-dx,y:center.y-dy},{x:center.x+dx,y:center.y+dy}]);
       references++;
       image.once('destroy', () => {
         if (--references) return;
@@ -102,7 +102,7 @@ function bake(scene, width, height, draw, dispose) {
 }
 
 /** 기본 UV의 마름모만 공유한다. 경사면은 원래 메시 경로에 남긴다. */
-export function townGround(scene, points, key, depth, options, createPanel) {
+export function cachedGroundTile(scene, points, key, depth, options, createPanel) {
   const [north, east, south, west] = points;
   const width = options.tileWidth;
   const height = options.tileHeight;
@@ -134,7 +134,7 @@ export function townGround(scene, points, key, depth, options, createPanel) {
 }
 
 /** 건물과 소품의 그림자 조각을 공유 페이지에 배치하되 칸별 깊이는 보존한다. */
-export function townShadowTiles(scene, graphics, centers, width, height) {
+export function cacheShadowTiles(scene, graphics, centers, width, height) {
   if (!graphics.length || graphics.length !== centers.length ||
       !canBake(scene, width*SCALE, height*SCALE)) return graphics;
   return graphics.map((graphic, index) => {
@@ -151,4 +151,41 @@ export function townShadowTiles(scene, graphics, centers, width, height) {
     graphic.removeFromDisplayList();
     return tile.place(center, graphic.depth);
   });
+}
+
+const gridsByScene = new WeakMap();
+const GRID_PADDING = 2;
+
+function strokeGrid(graphic, width, height, color) {
+  const corners = [{x:0,y:-height/2},{x:width/2,y:0},{x:0,y:height/2},{x:-width/2,y:0}];
+  graphic.lineStyle(1, color, 0.5);
+  graphic.strokePoints(corners, true);
+  return graphic;
+}
+
+/** 전투 격자 한 칸을 장면·크기·색별로 공유한다. 지형과 다른 깊이 및 선 바깥 여백을 유지한다. */
+export function drawBattleGridTile(scene, center, dimensions, color, depth) {
+  const {width,height} = dimensions;
+  const frameWidth = (width + 2*GRID_PADDING)*SCALE;
+  const frameHeight = (height + 2*GRID_PADDING)*SCALE;
+  if (!canBake(scene, frameWidth, frameHeight) || !scene.make.graphics) {
+    const graphic = scene.add.graphics().setPosition(center.x, center.y).setDepth(depth);
+    return strokeGrid(graphic, width, height, color);
+  }
+  if (!gridsByScene.has(scene)) gridsByScene.set(scene, new Map());
+  const grids = gridsByScene.get(scene);
+  const key = [width,height,color].join('/');
+  if (!grids.has(key)) {
+    const draw = (target, x, y) => {
+      const graphic = scene.make.graphics({}, false);
+      try {
+        strokeGrid(graphic, width, height, color);
+        target.batchDraw(graphic.setScale(SCALE), x, y);
+      } finally {
+        graphic.destroy();
+      }
+    };
+    grids.set(key, bake(scene, frameWidth, frameHeight, draw, () => grids.delete(key), true));
+  }
+  return grids.get(key).place(center, depth);
 }

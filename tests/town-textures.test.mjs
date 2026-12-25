@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
-import {townGround, townShadowTiles} from '../src/field/adapters/town-textures.mjs';
+import {cachedGroundTile, cacheShadowTiles, drawBattleGridTile} from '../src/field/adapters/static-textures.mjs';
+import {drawFieldCellObjects,drawBillboardContactShadow,resolveMapRenderOptions} from '../src/field/field-renderer.mjs';
 
 function fixture() {
   const renderer = Object.assign(new EventEmitter(), {gl:{}});
@@ -27,7 +28,7 @@ function fixture() {
 test('같은 지면은 텍스처를 공유하고 마지막 타일을 제거하면 복원 구독도 해제한다',()=>{
   const {scene,renderer,draws,released}=fixture();
   const panel=()=>({preUpdate(){},setScale(){return this;},destroy(){}});
-  const tile=(x,y=0)=>townGround(scene,[{x,y:y-20},{x:x+40,y:0},{x,y:20},{x:x-40,y:0}],
+  const tile=(x,y=0)=>cachedGroundTile(scene,[{x,y:y-20},{x:x+40,y:0},{x,y:20},{x:x-40,y:0}],
     'soil',x,{tileWidth:80,tileHeight:40},panel);
   const first=tile(0), second=tile(80);
   assert.equal(tile(160,5),null);
@@ -49,9 +50,9 @@ test('그림자 조각의 좌표와 깊이를 유지하며 미지원 환경은 �
   const {scene,renderer,draws,frames,released}=fixture();
   const graphics=[1,3].map(depth=>({depth,setScale(){},removeFromDisplayList(){this.hidden=true;},destroy(){this.done=true;}}));
   const centers=[{x:40,y:20},{x:80,y:40}];
-  assert.equal(townShadowTiles({},graphics,centers,80,40),graphics);
-  assert.equal(townShadowTiles(scene,graphics,centers,4096,40),graphics);
-  const tiles=townShadowTiles(scene,graphics,centers,80,40);
+  assert.equal(cacheShadowTiles({},graphics,centers,80,40),graphics);
+  assert.equal(cacheShadowTiles(scene,graphics,centers,4096,40),graphics);
+  const tiles=cacheShadowTiles(scene,graphics,centers,80,40);
   assert.deepEqual(tiles.map(t=>[t.x,t.y,t.depth]),[[40,20,1],[80,40,3]]);
   scene.events.emit('prerender');
   assert.equal(frames.length,2);
@@ -67,9 +68,9 @@ test('그림자 조각의 좌표와 깊이를 유지하며 미지원 환경은 �
 test('지면과 여러 건물의 그림자가 한 페이지를 사용하고 빈 칸만 재사용한다',()=>{
   const {scene,frames,draws,released}=fixture();
   const panel=()=>({preUpdate(){},setScale(){return this;},destroy(){}});
-  const ground=townGround(scene,[{x:0,y:-20},{x:40,y:0},{x:0,y:20},{x:-40,y:0}],
+  const ground=cachedGroundTile(scene,[{x:0,y:-20},{x:40,y:0},{x:0,y:20},{x:-40,y:0}],
     'soil',1,{tileWidth:80,tileHeight:40},panel);
-  const shadow=depth=>townShadowTiles(scene,[{depth,setScale(){},removeFromDisplayList(){},destroy(){}}],
+  const shadow=depth=>cacheShadowTiles(scene,[{depth,setScale(){},removeFromDisplayList(){},destroy(){}}],
     [{x:80,y:40}],80,40)[0];
   const first=shadow(2),second=shadow(3);
   assert.equal(first.texture,ground.texture);
@@ -91,7 +92,7 @@ test('지면과 여러 건물의 그림자가 한 페이지를 사용하고 빈 
 test('페이지가 가득 차면 다음 장을 쓰고 남은 장만 복원한다',()=>{
   const {scene,renderer,draws,released}=fixture();
   const graphics=Array.from({length:3},()=>({setScale(){},removeFromDisplayList(){},destroy(){}}));
-  const tiles=townShadowTiles(scene,graphics,graphics.map(()=>({x:0,y:0})),800,400);
+  const tiles=cacheShadowTiles(scene,graphics,graphics.map(()=>({x:0,y:0})),800,400);
   assert.equal(tiles[0].texture,tiles[1].texture);
   assert.notEqual(tiles[1].texture,tiles[2].texture);
   scene.events.emit('prerender');
@@ -110,7 +111,7 @@ test('고정 타일은 카메라 밖에서만 제외하고 이동 후 재사용�
   const addImage=scene.add.image;
   scene.add.image=(...args)=>Object.assign(addImage(...args),{visible:true,willRender(){return this.visible;}});
   const shadow={depth:1,setScale(){},removeFromDisplayList(){},destroy(){}};
-  const [tile]=townShadowTiles(scene,[shadow],[{x:100,y:50}],80,40);
+  const [tile]=cacheShadowTiles(scene,[shadow],[{x:100,y:50}],80,40);
   scene.events.emit('prerender');
   const camera={zoom:1,worldView:{left:0,top:0,right:55,bottom:60}};
   assert.equal(tile.willRender(camera),false);
@@ -121,3 +122,59 @@ test('고정 타일은 카메라 밖에서만 제외하고 이동 후 재사용�
   assert.equal(draws.length,1);
   tile.emit('destroy');
 });
+
+test('전투 격자는 칸별 위치와 깊이를 유지하고 같은 색과 크기는 한 번만 그린다',()=>{
+  const {scene,draws,released,renderer}=fixture();
+  const strokes=[];
+  scene.make.graphics=()=>({
+    lineStyle(){},strokePoints(points){strokes.push(points);},setScale(){return this;},destroy(){}
+  });
+  const grid=(x,color)=>drawBattleGridTile(scene,{x,y:20},{width:80,height:40},color,x+1);
+  const left=grid(0,1), right=grid(80,1), other=grid(160,2);
+  assert.equal(left.texture,right.texture);
+  assert.notEqual(left.texture,other.texture);
+  assert.deepEqual([right.x,right.y,right.depth],[80,20,81]);
+  scene.events.emit('prerender');
+  assert.equal(draws.length,2);
+  assert.deepEqual(strokes[0],[{x:0,y:-20},{x:40,y:0},{x:0,y:20},{x:-40,y:0}]);
+  left.emit('destroy');
+  assert.equal(released(),0);
+  renderer.emit('restorewebgl');
+  scene.events.emit('prerender');
+  assert.equal(draws.length,4);
+  right.emit('destroy');
+  other.emit('destroy');
+  assert.equal(released(),2);
+});
+
+for (const renderKind of ['field','battle']) {
+  test(renderKind+' 평지와 소품 그림자가 한 장을 쓰고 제거 뒤에 자원을 반납한다',()=>{
+    const {scene,draws,released}=fixture();
+    const surface={renderKind,columns:5,rows:5};
+    const position={column:2,row:2};
+    const options={...resolveMapRenderOptions(surface),shadowSurface:surface,groundDepth:100};
+    scene.textures.exists=()=>true;
+    scene.add.mesh=()=>({setOrtho(){},setDepth(){},preUpdate(){},setScale(){return this;},destroy(){}});
+    scene.add.graphics=()=>({
+      setDepth(depth){this.depth=depth;return this;},fillStyle(){},fillPoints(){},setScale(){},removeFromDisplayList(){},destroy(){}
+    });
+    const images=[];
+    const addImage=scene.add.image;
+    scene.add.image=(...args)=>{
+      const image=addImage(...args);
+      image.destroy=()=>image.emit('destroy');
+      images.push(image);
+      return image;
+    };
+    const [ground]=drawFieldCellObjects(scene,position,surface,options,{ground:'soil'},100,false);
+    const shadow=drawBillboardContactShadow(scene,{kind:'billboard',position,tileAnchor:'center'},ground,150,options);
+    assert.ok(images.length>1);
+    assert.ok(images.every(image=>image.texture===ground.texture));
+    scene.events.emit('prerender');
+    assert.equal(draws.length,images.length);
+    shadow.destroy();
+    assert.equal(released(),0);
+    ground.destroy();
+    assert.equal(released(),1);
+  });
+}
