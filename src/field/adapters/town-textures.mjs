@@ -1,41 +1,96 @@
 // 확대 시에도 타일 윤곽을 유지하고 인접 프레임의 색 번짐을 막는다.
 const SCALE = 2;
 const BORDER = 2;
-const MAX_SIDE = 2048;
+// WebGL 기본 한도 안에서 80×40 타일을 2배 해상도로 최대 288칸 묶는다.
+const PAGE_SIDE = 2048;
+const BEFORE_RENDER = 'prerender';
+const RESTORE_WEBGL = 'restorewebgl';
+const pagesByScene = new WeakMap();
 const terrainByScene = new WeakMap();
 
 function canBake(scene, width, height) {
-  return scene.make?.renderTexture && scene.game?.renderer?.gl &&
+  return scene.make?.renderTexture && scene.events?.once && scene.game?.renderer?.gl &&
     Number.isInteger(width) && Number.isInteger(height) &&
-    width > 0 && height > 0 && width <= MAX_SIDE && height <= MAX_SIDE;
+    width > 0 && height > 0 && width + BORDER*2 <= PAGE_SIDE && height + BORDER*2 <= PAGE_SIDE;
 }
 
-// 화면에 남은 마지막 조각이 텍스처를 소유한다. 컨텍스트 복원 시 픽셀을 다시 채운다.
-function bake(scene, width, height, draw, dispose) {
-  const target = scene.make.renderTexture({width, height}, false);
+// 같은 크기의 지면과 그림자는 한 텍스처를 쓴다. 깊이 정렬은 개별 이미지에 맡긴다.
+function createPage(scene, pages, width, height) {
+  const strideX = width + BORDER*2;
+  const strideY = height + BORDER*2;
+  const columns = Math.floor(PAGE_SIDE / strideX);
+  const rows = Math.floor(PAGE_SIDE / strideY);
+  const target = scene.make.renderTexture({width:columns*strideX, height:rows*strideY}, false);
   const renderer = scene.game.renderer;
-  const restore = () => {
+  const slots = new Map();
+  const free = Array.from({length:columns*rows}, (_, index) => columns*rows-1-index);
+  let pending = false;
+
+  // 한 프레임에 추가된 조각을 함께 그린다. 재사용한 칸의 이전 픽셀도 이때 지운다.
+  function redraw() {
+    pending = false;
     target.clear();
-    draw(target);
-  };
-  try {
-    draw(target);
-  } catch (error) {
-    target.destroy();
-    throw error;
+    target.beginDraw();
+    try {
+      for (const {draw,x,y} of slots.values()) draw(target, x, y);
+    } finally {
+      target.endDraw();
+    }
   }
-  renderer.on('restorewebgl', restore);
+
+  function invalidate() {
+    if (pending) return;
+    pending = true;
+    scene.events.once(BEFORE_RENDER, redraw);
+  }
+
+  function release(index) {
+    slots.delete(index);
+    free.push(index);
+    if (slots.size) return;
+    scene.events.off(BEFORE_RENDER, redraw);
+    renderer.off(RESTORE_WEBGL, invalidate);
+    pages.delete(page);
+    target.destroy();
+  }
+
+  const page = {
+    get hasSpace() { return free.length > 0; },
+    reserve(draw) {
+      const index = free.pop();
+      const x = index%columns*strideX + BORDER;
+      const y = Math.floor(index/columns)*strideY + BORDER;
+      const frame = String(index);
+      if (!target.texture.has(frame)) target.texture.add(frame, 0, x, y, width, height);
+      slots.set(index, {draw, x:x+width/2, y:y+height/2});
+      invalidate();
+      return {texture:target.texture, frame, release:()=>release(index)};
+    }
+  };
+  renderer.on(RESTORE_WEBGL, invalidate);
+  pages.add(page);
+  return page;
+}
+
+// 한 프레임을 여러 타일이 참조할 수 있다. 마지막 이미지가 사라지면 칸을 반환한다.
+function bake(scene, width, height, draw, dispose) {
+  if (!pagesByScene.has(scene)) pagesByScene.set(scene, new Map());
+  const sizes = pagesByScene.get(scene);
+  const size = width+'x'+height;
+  if (!sizes.has(size)) sizes.set(size, new Set());
+  const pages = sizes.get(size);
+  const page = [...pages].find(candidate => candidate.hasSpace) ?? createPage(scene, pages, width, height);
+  const slot = page.reserve(draw);
   let references = 0;
   return {
-    texture:target.texture,
-    place(center, depth, frame) {
-      const image = scene.add.image(center.x, center.y, target.texture, frame)
+    place(center, depth) {
+      const image = scene.add.image(center.x, center.y, slot.texture, slot.frame)
         .setScale(1 / SCALE).setDepth(depth);
       references++;
       image.once('destroy', () => {
         if (--references) return;
-        renderer.off('restorewebgl', restore);
-        target.destroy();
+        slot.release();
+        if (!pages.size) sizes.delete(size);
         dispose();
       });
       return image;
@@ -61,11 +116,11 @@ export function townGround(scene, points, key, depth, options, createPanel) {
   const sizes = terrain.get(source);
   const size = width+'x'+height;
   if (!sizes.has(size)) {
-    const draw = target => {
+    const draw = (target, x, y) => {
       const panel = createPanel(scene, points, key, depth);
       try {
         panel.preUpdate(0, 0);
-        target.draw(panel.setScale(SCALE), width*SCALE/2, height*SCALE/2);
+        target.batchDraw(panel.setScale(SCALE), x, y);
       } finally {
         panel.destroy();
       }
@@ -75,38 +130,22 @@ export function townGround(scene, points, key, depth, options, createPanel) {
   return sizes.get(size).place(center, depth);
 }
 
-/** 건물별로 잘라 둔 그림자를 한 장에 저장하되 칸별 깊이와 가림 순서를 보존한다. */
+/** 건물 경계를 넘어 그림자 조각을 공유 페이지에 배치하되 칸별 깊이는 보존한다. */
 export function townShadowTiles(scene, graphics, centers, width, height) {
-  if (!graphics.length || graphics.length !== centers.length) return graphics;
-  const strideX = width*SCALE + BORDER*2;
-  const strideY = height*SCALE + BORDER*2;
-  const columns = Math.ceil(Math.sqrt(graphics.length * strideY / strideX));
-  const rows = Math.ceil(graphics.length / columns);
-  if (!canBake(scene, columns*strideX, rows*strideY)) return graphics;
-  const cells = centers.map((center, index) => ({
-    center, x:index%columns*strideX+BORDER, y:Math.floor(index/columns)*strideY+BORDER,
-    frame:String(index)
-  }));
-  const draw = target => {
-    target.beginDraw();
-    try {
-      cells.forEach(({center,x,y}, index) => {
-        const graphic = graphics[index];
-        graphic.setScale(SCALE);
-        target.batchDraw(graphic, x+(width/2-center.x)*SCALE, y+(height/2-center.y)*SCALE);
-      });
-    } finally {
-      target.endDraw();
-      for (const graphic of graphics) graphic.setScale(1);
-    }
-  };
-  const atlas = bake(scene, columns*strideX, rows*strideY, draw, () => {
-    for (const graphic of graphics) graphic.destroy();
-  });
-  return cells.map(({center,x,y,frame}, index) => {
-    const graphic = graphics[index];
+  if (!graphics.length || graphics.length !== centers.length ||
+      !canBake(scene, width*SCALE, height*SCALE)) return graphics;
+  return graphics.map((graphic, index) => {
+    const center = centers[index];
+    const draw = (target, x, y) => {
+      graphic.setScale(SCALE);
+      try {
+        target.batchDraw(graphic, x-center.x*SCALE, y-center.y*SCALE);
+      } finally {
+        graphic.setScale(1);
+      }
+    };
+    const tile = bake(scene, width*SCALE, height*SCALE, draw, () => graphic.destroy());
     graphic.removeFromDisplayList();
-    atlas.texture.add(frame, 0, x, y, width*SCALE, height*SCALE);
-    return atlas.place(center, graphic.depth, frame);
+    return tile.place(center, graphic.depth);
   });
 }
