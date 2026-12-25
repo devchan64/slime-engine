@@ -53,3 +53,32 @@ test('연출 전후 설정은 유지하고 다른 구간이나 재진입에는 �
   assert.equal(ReadingPlayback.forScope(next,undefined),undefined);
   assert.equal(next.cycleSpeed(),1);
 });
+
+test('같은 요청과 구간의 문장, 자동 재생과 배속을 함께 복원한다', async () => {
+  const {ReadingPlayback} = await import('../dist/story/index.js');
+  let raw;
+  const storage = {key:'reading',open:()=>({getItem:()=>raw,setItem:(_,value)=>{raw=value}})};
+  const playback = new ReadingPlayback('a');
+  playback.setAutomatic(true);
+  playback.cycleSpeed();
+  const reading = openReading('one',{storage,playback});
+  function resume(key='one', scope='a') {
+    const player = new ReadingPlayback(scope);
+    const page = openReading(key,{storage,playback:player}).restore();
+    return [page,player.automatic,player.speed];
+  }
+  reading.save(0);
+  assert.deepEqual(resume(),[0,true,1.5]);
+  reading.save(2);
+  assert.deepEqual(resume(),[2,true,1.5]);
+  assert.deepEqual(resume('two'),[0,false,1]);
+  assert.deepEqual(resume('one','b'),[2,false,1]);
+  playback.setAutomatic(false);
+  playback.cycleSpeed();
+  reading.save(2);
+  assert.deepEqual(resume(),[2,false,2]);
+  for (const settings of [undefined,{scope:'a',automatic:'false',speed:2},{scope:'a',automatic:true,speed:0}]) {
+    raw=JSON.stringify({key:'one',page:2,playback:settings});
+    assert.deepEqual(resume(),[2,false,1]);
+  }
+});

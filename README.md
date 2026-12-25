@@ -90,3 +90,5 @@ music.update('/audio/field.mp3', 0.5);
 `readingDelayMs(line, speed)`는 기본 1800ms와 UTF-16 코드 단위당 85ms를 더해 양수 배속으로 나눕니다. 잘못된 저장 위치와 배속은 RangeError로 거부합니다.
 
 0.7.1부터 `ReadingPlayback.forScope(previous, scope)`에 이전 재생기와 연출 구간 키를 전달합니다. 같은 키이면 자동 재생 여부와 배속(1, 1.5, 2배)을 유지합니다. 키가 바뀌면 수동 1배로 시작하고 undefined를 전달하면 구간을 종료합니다. 타이머와 문장 위치는 공유하지 않습니다.
+
+0.7.2에서는 `openReading`의 선택 항목인 `playback`에 ReadingPlayback을 전달하면 문장 위치와 자동 재생 여부, 배속을 한 기록으로 저장합니다. 화면을 만들기 전에 restore()를 호출하고 문장이나 설정이 바뀔 때 save(page)를 호출하세요. 요청 키와 구간이 일치하고 설정이 유효할 때만 재생 설정을 복원합니다. 타이머 경과 시간은 저장하지 않습니다.

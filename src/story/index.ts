@@ -1,6 +1,7 @@
 export interface ReadingBookmark {
   key: string;
   page: number;
+  playback?: {scope: string; automatic: boolean; speed: number};
 }
 
 export interface ReadingStorage {
@@ -9,6 +10,7 @@ export interface ReadingStorage {
 }
 
 export interface ReadingSession {
+  playback?: ReadingPlayback;
   memory?: {current: ReadingBookmark | null};
   storage?: {key: string; open: () => ReadingStorage};
 }
@@ -18,22 +20,31 @@ function validPage(page: number): boolean {
 }
 
 // 동일한 요청의 메모리 기록을 우선한다. 저장소 권한 거부와 손상된 기록은 첫 문장으로 복구한다.
-export function openReading(key: string, {memory, storage}: ReadingSession) {
-  function restore(): number {
-    if (memory?.current?.key === key && validPage(memory.current.page)) return memory.current.page;
-    if (!storage) return 0;
+export function openReading(key: string, {memory, storage, playback}: ReadingSession) {
+  function load(): ReadingBookmark | undefined {
+    if (memory?.current?.key === key && validPage(memory.current.page)) return memory.current;
+    if (!storage) return;
     try {
       const raw = storage.open().getItem(storage.key);
       const bookmark = raw && JSON.parse(raw);
-      return bookmark?.key === key && validPage(bookmark.page) ? bookmark.page : 0;
+      if (bookmark?.key === key && validPage(bookmark.page)) return bookmark;
     } catch {
-      return 0;
+      return undefined;
     }
+  }
+
+  function restore(): number {
+    const bookmark = load();
+    if (bookmark?.playback) playback?.restoreSettings(bookmark.playback);
+    return bookmark?.page ?? 0;
   }
 
   function save(page: number): void {
     if (!validPage(page)) throw new RangeError('대사 위치는 0 이상의 정수여야 합니다.');
-    const bookmark = {key, page};
+    const bookmark: ReadingBookmark = {key, page};
+    if (playback) {
+      bookmark.playback = {scope: playback.scope, automatic: playback.automatic, speed: playback.speed};
+    }
     if (memory) memory.current = bookmark;
     if (!storage) return;
     try {
@@ -73,6 +84,15 @@ export class ReadingPlayback {
 
   get automatic() { return this.playing; }
   get speed() { return readingSpeeds[this.speedIndex]; }
+
+  // 잘못된 설정으로 자동 진행하지 않는다. 위치만 저장한 이전 책갈피도 사용할 수 있다.
+  restoreSettings(settings: NonNullable<ReadingBookmark['playback']>) {
+    if (settings.scope !== this.scope || typeof settings.automatic !== 'boolean') return;
+    const index = readingSpeeds.findIndex(speed => speed === settings.speed);
+    if (index < 0) return;
+    this.speedIndex = index;
+    this.playing = settings.automatic;
+  }
 
   setAutomatic(enabled: boolean) {
     this.playing = enabled;
