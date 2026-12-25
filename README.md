@@ -20,6 +20,7 @@ npm pack --dry-run
 
 | 진입점 | 기능 |
 |---|---|
+| @slime/engine/audio | 브라우저 배경음악 반복 재생, 음량, 자동재생 재시도와 수명 관리 |
 | @slime/engine/core | 렌더링 상수 |
 | @slime/engine/surface | 높이와 투영, 교량 및 다층 이동 계산 |
 | @slime/engine/field | 필드 렌더러와 지형 효과 |
@@ -51,3 +52,27 @@ npm pack --dry-run
 Node.js 22에서 `npm ci` 후 `npm run release`를 실행합니다. 테스트가 통과하면 `releases/<버전>/`에 npm 패키지와 브라우저용 ESM 모듈, 공유 청크, 라이선스, SHA-256 목록을 생성합니다. 같은 버전의 기존 파일은 다른 내용으로 덮어쓰지 않습니다. ESM 파일은 공유 청크와 함께 전달합니다. 이 명령은 외부에 게시하지 않습니다.
 
 게임은 고정한 npm 패키지의 Node 전용 `@slime/engine/renderers`에 esbuild와 게임별 진입점 및 로더를 제공합니다. 엔진은 필드·전투 배포 파일, Phaser 라이선스, 렌더링 치수와 해시를 기록합니다. 어댑터의 버전은 엔진 버전과 별도로 관리합니다. 검수용 게임 데이터는 독립 릴리스에 들어가지 않습니다.
+
+## 배경음악
+
+0.5.0부터 브라우저 화면이 열릴 때 플레이어를 한 번 생성하고 닫힐 때 해제합니다.
+브라우저에서 재생할 수 있는 URL과 0~1의 음량을 전달합니다. 유효하지 않은 음량은 변경 전에 RangeError를 발생시킵니다.
+
+```js
+import {createMusicPlayer, MusicStatus} from '@slime/engine/audio';
+
+const music = createMusicPlayer(status => {
+  if (status === MusicStatus.blocked) console.info('사용자 입력을 기다립니다.');
+});
+music.update('/audio/field.mp3', 0.5);
+// 화면 종료 시 music.dispose() 호출
+```
+
+같은 URL의 음량 변경은 재생 위치를 유지합니다. 음량 0과 숨겨진 탭에서는 일시 정지하고 빈 URL은 음원을 해제합니다.
+상태는 idle, playing, blocked, error입니다. 자동재생이 차단되면 포인터·키 입력이나 재생 버튼의 music.resume() 호출로 재시도합니다.
+음원 로드 오류는 다른 URL을 지정하거나 빈 URL로 해제한 뒤 다시 지정하여 복구합니다. dispose() 이후 호출은 무시합니다.
+테스트에서는 두 번째와 세 번째 인자로 전용 HTMLAudioElement와 Document를 제공할 수 있습니다.
+
+## 미로 연출
+
+0.6.0부터 `@slime/engine/maze`의 `sampleMazeStage(stage, elapsedMs)`는 완료 이력과 현재 명령을 받아 미로 칸 좌표의 배우와 카메라 상태를 계산합니다. 경로에는 출발점 이후의 좌표를 넣습니다. 기준점, 경로 또는 선행 등장이 빠지면 오류로 중단합니다. `playMazeStage(stage, draw, complete)`는 현재 명령만 재생하며 대기 중에는 완료를 호출하지 않습니다. 화면 해제 시 반환된 취소 함수를 호출하세요.
