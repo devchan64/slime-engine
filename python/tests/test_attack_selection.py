@@ -1,7 +1,9 @@
 from fractions import Fraction
 from unittest import TestCase
 
-from slime_engine.targeting import AttackOption, SkillTarget, preferred_attack, preferred_skill_target
+from slime_engine.targeting import (
+    AttackOption, SkillTarget, preferred_attack, preferred_recovery, preferred_skill_target, preferred_target,
+)
 
 
 class AttackSelectionTests(TestCase):
@@ -33,3 +35,40 @@ class AttackSelectionTests(TestCase):
         self.assertIs(preferred_skill_target([near, tied]), tied.unit)
         self.assertIs(preferred_skill_target([SkillTarget(far.unit, 3), SkillTarget(near.unit, 1)]), near.unit)
         self.assertIsNone(preferred_skill_target([]))
+
+    def test_target_order_can_prefer_distance_over_attack_range(self):
+        actor = dict(position=dict(column=0, row=0), range=[2, 3])
+        near = dict(position=dict(column=1, row=0))
+        far = dict(position=dict(column=2, row=0))
+        targets = [far, near]
+        selected = preferred_target(actor, targets, order=lambda unit, in_range, steps: (steps,))
+        self.assertIs(selected, near)
+        self.assertIs(preferred_target(actor, targets), far)
+        with self.assertRaises(ValueError):
+            preferred_target(actor, [], order=lambda *args: ())
+
+    def test_attack_order_receives_excess_at_exact_health_boundary(self):
+        exact = AttackOption(4, 1, "a", "exact")
+        larger = AttackOption(5, 3, "b", "larger")
+        options = [exact, larger]
+        for hp, expected in [(400, larger), (399, exact), (500, exact)]:
+            selected = preferred_attack(iter(options), hp, order=lambda option, excess: (not excess,))
+            self.assertIs(selected, expected)
+
+    def test_recovery_order_reads_actual_amount_once_without_requiring_cost_or_id(self):
+        first = ("a", {}, {})
+        second = ("b", {}, {})
+        amounts = iter([7, 2])
+        selected = preferred_recovery(
+            [first, second], restored=lambda skill, target: next(amounts),
+            order=lambda choice, amount: (amount,),
+        )
+        self.assertIs(selected, second)
+        self.assertEqual(list(amounts), [])
+
+    def test_skill_order_can_ignore_priority_and_id(self):
+        near = SkillTarget(dict(id="a"), 1, 0)
+        far = SkillTarget(dict(id="b"), 3, 1)
+        same = SkillTarget(dict(id="c"), 3, 0)
+        selected = preferred_skill_target([near, far, same], order=lambda candidate: (-candidate.steps,))
+        self.assertIs(selected, far.unit)
