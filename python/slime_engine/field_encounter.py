@@ -7,6 +7,10 @@ from .billboard import POSITION
 from .geometry import grid_distance
 from .targeting import UNIT_ID
 
+MAXIMUM_RANGE = "maximumRange"
+EXPLORATION_BASE = "baseSuccessPercent"
+EXPLORATION_BONUS = "levelSuccessBonus"
+EXPLORATION_LIMIT = "maximumSuccessPercent"
 MINIMUM_LEVEL = "minimumLevel"
 TILES = "tiles"
 BASE_PERCENT = "basePercent"
@@ -58,3 +62,29 @@ def count_band(count: int, minimums: Sequence[int]) -> CountBand:
     lower = max(n for n in minimums if n <= count)
     upper = next((n - 1 for n in minimums if n > count), None)
     return CountBand(lower, upper)
+
+
+def exploration_range(level: int, policy: dict) -> int:
+    """사용 가능한 탐색 레벨에 한 칸을 더하되 정책의 거리 상한을 지킨다."""
+    return min(policy[MAXIMUM_RANGE], 1 + level)
+
+
+def exploration_chance(level: int, policy: dict) -> int:
+    """1레벨 기본 성공률에 추가 레벨 보너스를 적용한 정수 백분율을 반환한다."""
+    return min(policy[EXPLORATION_LIMIT], policy[EXPLORATION_BASE] + (level - 1) * policy[EXPLORATION_BONUS])
+
+
+def risk_grade(
+    allies: int, enemies: int, *, denominator: int, boundaries: Sequence[int],
+    grades: Sequence[str], highest: str, unknown: str,
+) -> str:
+    """적 전력 비율을 반올림 없이 비교한다. 경계와 같으면 상위 구간으로 넘어간다.
+
+    아군 전력이 0일 때 적 전력이 있으면 최고 위험, 양쪽 모두 0이면 미상이다.
+    """
+    if not allies:
+        return highest if enemies else unknown
+    for name, bound in zip(grades, boundaries, strict=True):
+        if enemies * denominator < allies * bound:
+            return name
+    return highest

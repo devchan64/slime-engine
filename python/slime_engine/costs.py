@@ -1,7 +1,8 @@
-"""정수 비율 계산과 확률에 따라 추가되는 이동 비용. 잔액과 난수 상태는 호출자가 소유한다."""
+"""정수 비율, 성장 비용과 확률 이동 비용. 잔액과 난수 상태는 호출자가 소유한다."""
 
 from collections.abc import Callable, Iterable
 from enum import Enum, auto
+from operator import index
 from typing import NamedTuple
 
 BASIS_POINTS = 10_000
@@ -97,3 +98,39 @@ def scale_amount(amount: int, basis_points: int, *, units_per_point: int = 1) ->
 def scale_amount_nearest(amount: int, basis_points: int) -> int:
     """원본 단위에서 가장 가까운 정수로 반올림한다. 정확한 중간값은 큰 정수를 선택한다."""
     return (amount * basis_points + BASIS_POINTS // 2) // BASIS_POINTS
+
+
+def _validate_growth_divisor(divisor: int) -> None:
+    if type(divisor) is not int or divisor <= 0:
+        raise ValueError("성장 비용의 제수는 양의 정수여야 합니다.")
+
+
+def growth_cost(count: int, *, divisor: int) -> int:
+    """이미 성장한 횟수에서 다음 한 단계의 비용을 구한다. 단계보다 낮은 비용은 허용하지 않는다."""
+    if type(count) is not int or count < 0:
+        raise ValueError("성장 횟수는 0 이상의 정수여야 합니다.")
+    _validate_growth_divisor(divisor)
+    step = count + 1
+    return max(step, step * step // divisor)
+
+
+def cumulative_growth_cost(steps: int, *, divisor: int) -> int:
+    """기준치보다 낮은 성장은 0으로 본다. 각 단계에서 내린 비용의 합을 제수 한 주기만으로 구한다."""
+    steps = index(steps)
+    _validate_growth_divisor(divisor)
+    if steps <= 0:
+        return 0
+    linear = min(steps, divisor)
+    total = linear * (linear + 1) // 2
+    if steps <= divisor:
+        return total
+
+    # 제수 다음 단계부터는 제곱식이 우세하다. 단계별 내림으로 버리는 나머지는 제수마다 반복된다.
+    def square_sum(n: int) -> int:
+        return n * (n + 1) * (2 * n + 1) // 6
+
+    cycles, tail = divmod(steps - divisor, divisor)
+    period = divisor if cycles else tail
+    remainders = [step * step % divisor for step in range(1, period + 1)]
+    discarded = cycles * sum(remainders) + sum(remainders[:tail])
+    return total + (square_sum(steps) - square_sum(divisor) - discarded) // divisor
