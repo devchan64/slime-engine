@@ -4,7 +4,13 @@ from collections.abc import Callable, Iterable
 
 from .billboard import POSITION
 from .geometry import grid_distance, within_range
+from .spawn import SIDE
+from .terrain import ELEVATIONS, adjacent_height_step
 
+UNIT_ID = "id"
+HP = "hp"
+PROTECTED_BY_ID = "protectedById"
+PROTECTING_ID = "protectingId"
 ATTACK_RANGE = "range"
 MINIMUM_RANGE = "minimumRange"
 MAXIMUM_RANGE = "maximumRange"
@@ -35,3 +41,25 @@ def preferred_target(
         return not within_range(steps, minimum, maximum), steps, priority(target) if priority else ""
 
     return min(targets, key=rank)
+
+
+def guard_adjacent(guard: dict, ward: dict, battlefield: dict) -> bool:
+    """체급과 무관하게 두 기준 칸의 상하좌우 인접과 한 단계 이내의 고도 차를 확인한다."""
+    return adjacent_height_step(guard[POSITION], ward[POSITION], battlefield[ELEVATIONS])
+
+
+def intercepting_guard(units: Iterable[dict], target: dict, battlefield: dict) -> dict | None:
+    """공격 가능한 대상과 서로 연결된 생존 아군 중 대신 맞을 호위자를 찾는다. 연결은 수정하지 않는다."""
+    guard_id = target.get(PROTECTED_BY_ID)
+    if not guard_id:
+        return None
+    for guard in units:
+        if (
+            guard[UNIT_ID] == guard_id
+            and guard.get(PROTECTING_ID) == target[UNIT_ID]
+            and guard[HP]
+            and guard[SIDE] == target[SIDE]
+            and guard_adjacent(guard, target, battlefield)
+        ):
+            return guard
+    return None

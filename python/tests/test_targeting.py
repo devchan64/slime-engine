@@ -1,9 +1,10 @@
+from copy import deepcopy
 from operator import itemgetter
 from unittest import TestCase
 
 from slime_engine.costs import FollowUp, follow_up_availability
 from slime_engine.geometry import cells_in_range, point
-from slime_engine.targeting import in_attack_range, preferred_target, skill_range
+from slime_engine.targeting import in_attack_range, intercepting_guard, preferred_target, skill_range
 
 
 class TargetingTests(TestCase):
@@ -34,3 +35,27 @@ class TargetingTests(TestCase):
                                   (4, FollowUp.CONDITIONAL), (3, FollowUp.UNAVAILABLE)]:
             self.assertIs(follow_up_availability(balance, 1, 3, 3), expected)
         self.assertIs(follow_up_availability(4, 1, 1, 3), FollowUp.GUARANTEED)
+
+
+class InterceptionTests(TestCase):
+    def setUp(self):
+        self.field = dict(elevations=[[0, 1, 1], [2, 0, 0]])
+        self.target = dict(id=1, side="ally", protectedById=2, position=dict(column=0, row=0))
+        self.guard = dict(id=2, side="ally", protectingId=1, hp=1, position=dict(column=1, row=0))
+
+    def test_returns_original_guard_without_changing_links(self):
+        units = [self.target, self.guard]
+        before = deepcopy(units)
+        self.assertIs(intercepting_guard(units, self.target, self.field), self.guard)
+        self.assertEqual(units, before)
+
+    def test_invalid_links_do_not_intercept(self):
+        self.assertIsNone(intercepting_guard([], self.target, self.field))
+        self.assertIsNone(intercepting_guard([self.guard], {}, {}))
+        for change in (
+            dict(hp=0), dict(side="enemy"), dict(protectingId=3),
+            dict(position=dict(column=0, row=1)), dict(position=dict(column=1, row=1)),
+            dict(position=dict(column=2, row=0)),
+        ):
+            with self.subTest(change=change):
+                self.assertIsNone(intercepting_guard([dict(self.guard, **change)], self.target, self.field))

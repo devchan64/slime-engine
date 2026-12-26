@@ -189,3 +189,7 @@ Python 1.10부터 소비자 저장소 루트에서 실행 환경의 `python -m s
 `bridges.validate_field_bridges(surface)`는 원본의 `bridges`가 비어 있거나 생략되면 바로 반환한다. 교량이 있으면 지면 고도표와 크기를 확인한 뒤 ID 중복, 정수 좌표와 경계, 직선 구간, 상판 높이(1~20), 진입점을 포함한 점유 중복을 검사한다. 양 끝의 지면은 상판과 한 단계 이내여야 하고 중간 지면은 상판보다 낮아야 한다. 첫 오류에 `ValueError`를 발생시키며 원본을 변경하지 않는다.
 
 원본과 편집 후보는 각각 검사한다. 재질과 등록 ID 형식은 발행자가 확인한다. 양 끝만 기록한 조우 자료에는 `bridges.validate_bridge_bounds(start, end, columns, rows)`와 `terrain.is_bridge_span`을 사용한다. 이전 전투의 교량에는 야외 원본 검사를 적용하지 않는다.
+
+## Python 1.35의 호위 판정
+
+`targeting.intercepting_guard(units, target, battlefield)`는 공격 가능한 대상의 `protectedById`와 호위자의 `protectingId`가 서로를 가리키면 생존한 같은 진영의 호위자를 찾는다. `guard_adjacent`는 두 기준 칸이 상하좌우로 붙어 있고 고도 차가 1 이하인지 검사한다. 조건을 만족하면 원래 호위자 객체를, 아니면 `None`을 반환한다. 호출자는 유효한 좌표와 고도표를 제공하고 연결 해제와 방어 배율을 결정한다. 사거리와 거리별 위력은 원래 대상 기준으로 계산한다.
