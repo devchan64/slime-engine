@@ -143,26 +143,37 @@ def relative_rates(
     return rates
 
 
-def _validate_growth_divisor(divisor: int) -> None:
+class GrowthCurve(Enum):
+    LINEAR = "linear"
+    QUADRATIC = "quadratic"
+
+
+def _validate_growth_policy(divisor: int, curve: GrowthCurve) -> None:
+    if not isinstance(curve, GrowthCurve):
+        raise ValueError("지원하지 않는 성장 비용 곡선입니다.")
     if type(divisor) is not int or divisor <= 0:
         raise ValueError("성장 비용의 제수는 양의 정수여야 합니다.")
 
 
-def growth_cost(count: int, *, divisor: int) -> int:
+def growth_cost(count: int, *, divisor: int, curve: GrowthCurve = GrowthCurve.QUADRATIC) -> int:
     """이미 성장한 횟수에서 다음 한 단계의 비용을 구한다. 단계보다 낮은 비용은 허용하지 않는다."""
     if type(count) is not int or count < 0:
         raise ValueError("성장 횟수는 0 이상의 정수여야 합니다.")
-    _validate_growth_divisor(divisor)
+    _validate_growth_policy(divisor, curve)
     step = count + 1
+    if curve is GrowthCurve.LINEAR:
+        return step
     return max(step, step * step // divisor)
 
 
-def cumulative_growth_cost(steps: int, *, divisor: int) -> int:
+def cumulative_growth_cost(steps: int, *, divisor: int, curve: GrowthCurve = GrowthCurve.QUADRATIC) -> int:
     """기준치보다 낮은 성장은 0으로 본다. 각 단계에서 내린 비용의 합을 제수 한 주기만으로 구한다."""
     steps = index(steps)
-    _validate_growth_divisor(divisor)
+    _validate_growth_policy(divisor, curve)
     if steps <= 0:
         return 0
+    if curve is GrowthCurve.LINEAR:
+        return steps * (steps + 1) // 2
     linear = min(steps, divisor)
     total = linear * (linear + 1) // 2
     if steps <= divisor:

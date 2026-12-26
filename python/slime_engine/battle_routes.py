@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterable, Iterator, Set
 
 from .battlefield import TILES, permits_battle_step
 from .billboard import POSITION
-from .costs import BATTLE_STEP_AP, BASIS_POINTS, CostForecast, StepCharge, charge_step, forecast_path, forecast_step
+from .costs import BASE_COST, BATTLE_STEP_AP, BASIS_POINTS, CostForecast, StepCharge, charge_step, forecast_path, forecast_step
 from .geometry import point
 from .routes import weighted_routes
 from .terrain import advance_straight
@@ -66,14 +66,28 @@ def forecast_route(board: dict, path: Path) -> CostForecast:
 
 def battle_routes(
     board: dict, actor: dict, blocked: Set[Cell], *, limit: int | None = None, conservative: bool = False,
+    base_ap_budget: int | None = None, first_step_ap: int | None = None,
 ) -> Iterator[tuple[int, dict, Path]]:
     """걸음 수를 제한하고 비용순으로 탐색한다. 비용표가 없는 과거 전투는 한 칸당 1 AP다."""
+    if limit is not None and base_ap_budget is not None:
+        raise ValueError("걸음 수와 기본 AP 예산 중 하나만 지정하세요.")
+
+    def required_ap(destination: dict) -> int:
+        if AP_COSTS not in board:
+            return BATTLE_STEP_AP
+        return cost_at(board, destination)[BASE_COST]
+
     def step_cost(origin: dict, destination: dict) -> int | None:
         if not permits_unit_step(board, actor, origin, destination, blocked):
+            return None
+        if first_step_ap is not None and point(origin) == point(actor[POSITION]) and required_ap(destination) > first_step_ap:
             return None
         if AP_COSTS not in board:
             return BATTLE_STEP_AP * BASIS_POINTS
         forecast = forecast_step(cost_at(board, destination))
         return forecast.maximum * BASIS_POINTS if conservative else forecast.weighted
 
-    yield from weighted_routes(actor[POSITION], step_cost, limit=limit)
+    if base_ap_budget is None:
+        yield from weighted_routes(actor[POSITION], step_cost, limit=limit)
+    else:
+        yield from weighted_routes(actor[POSITION], step_cost, limit=base_ap_budget, budget_cost=required_ap)

@@ -30,7 +30,7 @@ class TerrainCosts(NamedTuple):
         return frozenset(tile for tile, rule in self.fp.items() if rule is None)
 
 
-def _read_rule(row: dict, resource: str) -> dict | None:
+def _read_rule(row: dict, resource: str, *, fixed_base: int | None = None) -> dict | None:
     tile = row[TILE_ID]
     if resource not in row:
         raise ValueError(f"{tile}의 {resource} 비용이 없습니다.")
@@ -43,8 +43,8 @@ def _read_rule(row: dict, resource: str) -> dict | None:
         raise ValueError(f"{tile}의 {resource} 비용과 확률은 정수여야 합니다.")
     if rule[BASE_COST] < 1 or rule[EXTRA_COST] < 0 or not 0 <= rule[CHANCE] <= BASIS_POINTS:
         raise ValueError(f"{tile}의 {resource} 비용 또는 확률이 범위를 벗어났습니다.")
-    if resource == AP and rule[BASE_COST] != BATTLE_STEP_AP:
-        raise ValueError(f"{tile}의 전투 기본 이동 비용은 1 AP여야 합니다.")
+    if fixed_base is not None and rule[BASE_COST] != fixed_base:
+        raise ValueError(f"{tile}의 전투 기본 이동 비용은 {fixed_base} AP여야 합니다.")
     return deepcopy(rule)
 
 
@@ -52,9 +52,12 @@ def read_terrain_costs(
     data: dict, *, field_tiles: Iterable[str] = (),
     battle_tiles: Iterable[str] = MOVEMENT_TILES.values(),
     blocked_tiles: Set[str] | None = FIELD_BLOCKED_TILES,
+    required_base_ap: int | None = BATTLE_STEP_AP,
 ) -> TerrainCosts:
     """차단 목록을 생략하면 기존 지형과 대조한다. None이면 원장의 통행 플래그를 기준으로 삼는다."""
 
+    if required_base_ap is not None and (type(required_base_ap) is not int or required_base_ap < 1):
+        raise ValueError("고정 이동 AP는 양의 정수여야 합니다.")
     if data.get(ROLL_TARGET) != DESTINATION_TILE or type(data.get(VERSION)) is not int:
         raise ValueError("이동 비용 버전과 목적지 추첨 방식을 확인하세요.")
     if not isinstance(data.get(COST_ROWS), list):
@@ -70,7 +73,7 @@ def read_terrain_costs(
         if type(walkable) is not bool or (blocked_tiles is not None and walkable != (tile not in blocked_tiles)):
             raise ValueError(f"{tile}의 통행 설정이 지형과 다릅니다.")
         fp[tile] = _read_rule(row, FP)
-        ap[tile] = _read_rule(row, AP)
+        ap[tile] = _read_rule(row, AP, fixed_base=required_base_ap)
     missing = set(battle_tiles).union(field_tiles) - fp.keys()
     if missing:
         raise ValueError(f"이동 비용 누락: {sorted(missing)}")

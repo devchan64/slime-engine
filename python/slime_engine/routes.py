@@ -64,30 +64,35 @@ def make_route_finder(start, surface, *, max_steps=None, can_step=None):
     return route_to
 
 
-def weighted_routes(start: dict, step_cost, *, limit=None):
+def weighted_routes(start: dict, step_cost, *, limit=None, budget_cost=None):
     """누적 비용·걸음 수·행·열·경로 순으로 후보를 반환한다.
 
     step_cost는 통행 불가면 None, 가능하면 음수가 아닌 정수 비용을 준다.
     호출자가 유한한 맵 경계를 검사한다. 더 짧은 경로는 비싸더라도 남은
-    걸음 수가 다르므로 다시 방문한다. 출발 칸은 빈 경로로 한 번 반환한다.
+    예산이 다르므로 다시 방문한다. 출발 칸은 빈 경로로 한 번 반환한다.
     """
     x, y = point(start)
-    queue = [(0, 0, y, x, ())]
-    fewest_steps = {}
+    # budget_cost를 주면 걸음 수 대신 별도 예산을 쓰되 동점 순서는 유지한다.
+    queue = [(0, 0, y, x, (), 0)]
+    least_spent = {}
     while queue:
-        total, steps, y, x, path = heappop(queue)
-        if fewest_steps.get((x, y), steps + 1) <= steps:
+        total, steps, y, x, path, spent = heappop(queue)
+        if least_spent.get((x, y), spent + 1) <= spent:
             continue
-        fewest_steps[x, y] = steps
+        least_spent[x, y] = spent
         position = dict(column=x, row=y)
         yield total, position, path
-        if limit is not None and steps >= limit:
+        if limit is not None and spent >= limit:
             continue
         for dx, dy in NEIGHBORS:
             col, row = x + dx, y + dy
-            cost = step_cost(position, dict(column=col, row=row))
-            if cost is not None:
-                heappush(queue, (total + cost, steps + 1, row, col, path + ((col, row),)))
+            destination = dict(column=col, row=row)
+            cost = step_cost(position, destination)
+            if cost is None:
+                continue
+            next_spent = spent + (budget_cost(destination) if budget_cost else 1)
+            if limit is None or next_spent <= limit:
+                heappush(queue, (total + cost, steps + 1, row, col, path + ((col, row),), next_spent))
 
 
 def visible_region(origin: tuple[int, int], radius: int, neighbors, opaque) -> set[tuple[int, int]]:

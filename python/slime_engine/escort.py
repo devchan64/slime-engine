@@ -131,10 +131,15 @@ class ThreatenedAlly(NamedTuple):
     threats: int
 
 
+def _default_priority(entry: ThreatenedAlly) -> tuple:
+    return entry.health_ratio, -entry.threats
+
+
 def threatened_allies(
     allies: Iterable[dict], *, threats: Callable[[dict], int], health_ratio: Callable[[dict], Fraction],
+    priority: Callable[[ThreatenedAlly], tuple] = _default_priority,
 ) -> list[ThreatenedAlly]:
-    """이미 보호받는 아군과 위협이 없는 아군을 제외하고 체력 비율, 위협 수, ID 순으로 정렬한다."""
+    """이미 보호받는 아군과 위협이 없는 아군을 제외하고 호출자의 우선순위가 같으면 ID로 정렬한다."""
     candidates = []
     for ally in allies:
         if ally.get(PROTECTED_BY_ID):
@@ -142,4 +147,4 @@ def threatened_allies(
         count = threats(ally[POSITION])
         if count:
             candidates.append(ThreatenedAlly(ally, health_ratio(ally), count))
-    return sorted(candidates, key=lambda entry: (entry.health_ratio, -entry.threats, entry.unit[UNIT_ID]))
+    return sorted(candidates, key=lambda entry: (priority(entry), entry.unit[UNIT_ID]))

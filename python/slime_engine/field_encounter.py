@@ -7,6 +7,8 @@ from .billboard import POSITION
 from .geometry import grid_distance
 from .targeting import UNIT_ID
 
+BASE_RANGE = "baseRange"
+RANGE_PER_LEVEL = "rangePerLevel"
 MAXIMUM_RANGE = "maximumRange"
 EXPLORATION_BASE = "baseSuccessPercent"
 EXPLORATION_BONUS = "levelSuccessBonus"
@@ -65,8 +67,12 @@ def count_band(count: int, minimums: Sequence[int]) -> CountBand:
 
 
 def exploration_range(level: int, policy: dict) -> int:
-    """사용 가능한 탐색 레벨에 한 칸을 더하되 정책의 거리 상한을 지킨다."""
-    return min(policy[MAXIMUM_RANGE], 1 + level)
+    """0레벨 기준 거리와 레벨당 증가량을 적용한 뒤 상한에서 멈춘다."""
+    base = policy.get(BASE_RANGE, 1)
+    gain = policy.get(RANGE_PER_LEVEL, 1)
+    if any(type(value) is not int or value < 0 for value in (base, gain)):
+        raise ValueError("탐색 기본 거리와 증가량은 0 이상의 정수여야 합니다.")
+    return min(policy[MAXIMUM_RANGE], base + level * gain)
 
 
 def exploration_chance(level: int, policy: dict) -> int:
