@@ -142,6 +142,10 @@ Python 1.10부터 소비자 저장소 루트에서 실행 환경의 `python -m s
 
 `battlefield.explicit_movement_grid(data)`는 같은 검사 후 정수 고도표 사본을 네 번째 결과로 반환한다. 팔레트처럼 장애물 연결을 고도보다 먼저 검사하는 경우 `check_links=True`를 사용한다.
 
+`units.footprint(unit, position, board)`는 소형·중형은 한 칸, 대형·초대형은 2×2칸을 반환한다. 체급이 없으면 거인은 대형, 나머지는 중형이다. 미등록 체급은 전투에서 거부하고 `units.battle_unit_cells`는 기존 표시 호환을 위해 한 칸으로 읽는다.
+
+`spawn.spawn_positions(source)`는 진영별 좌표 목록을 전투 위치로 복사한다. `spawn.plan_formation(board, units)`은 큰 체급부터 현재 위치와 후보를 순서대로 검사한다. 전장 밖 기준점과 체급이 들어갈 수 없는 전장은 제외한다. 입력을 바꾸지 않고 전원 배치가 가능하면 유닛과 위치 쌍의 목록을, 불가능하면 None을 반환한다.
+
 `battlefield.movement_surface(data)`는 저장 전투용 tiles, bridges, elevations 사본을 만든다. 과거 수면과 상판 없는 짧은 교량도 지원한다. 크기 불일치와 범위 밖 교량은 거부한다. 크기를 포함한 전장에 `battlefield.permits_battle_step(board, start, end)`를 적용하면 상하좌우 한 칸의 경계·교량·고도를 검사한다. 버전 생략과 버전 2는 한 단계까지 허용하며 다른 버전은 높이가 다르면 경사로가 필요하다. 비용과 유닛 점유는 호출자가 검사한다.
 
 `battlefield.validate_ground_overrides(data, columns, rows)`는 생략 가능한 `groundOverrides` 목록에서 빈 문자열이 아닌 `textureKey`와 격자 안의 중복 없는 정수 좌표 `position`을 확인한다. 두 함수 모두 `allowed_textures`를 지정하면 해당 집합에 있는 외형만 허용한다.

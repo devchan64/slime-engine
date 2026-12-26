@@ -4,7 +4,12 @@ from copy import deepcopy
 from functools import lru_cache
 from random import SystemRandom
 
-from .geometry import COLUMNS, ROWS, point
+from .billboard import POSITION
+from .geometry import BLOCKED, COLUMNS, ROWS, point
+from .units import battle_unit_size, footprint, footprint_width, size_rank
+
+SIDE = "side"
+SPAWN_SUFFIX = "Spawns"
 
 BATTLE_POSITION_RANDOMIZER = SystemRandom()
 SPAWNS = {"ally": "allySpawns", "enemy": "enemySpawns"}
@@ -62,3 +67,35 @@ def blocked_anchors(board: dict, blocked: set, footprint) -> list[dict]:
             if footprint(position) & blocked:
                 result.append(position)
     return result
+
+
+def spawn_positions(source: dict) -> dict[str, list[dict]]:
+    """원본의 진영별 좌표 순서를 유지해 전투용 위치 사본을 만든다."""
+    return {key: [dict(column=x, row=y) for x, y in source[key]] for key in SPAWNS.values()}
+
+
+def _formation_candidates(board: dict, unit: dict):
+    """현재 위치를 우선한다. 체급보다 작은 전장에는 유효한 기준점이 없다."""
+    width = footprint_width(battle_unit_size(unit))
+    columns, rows = board[COLUMNS], board[ROWS]
+    if width > min(columns, rows):
+        return
+    side = unit[SIDE]
+    # 과거 저장본의 별도 진영은 기존 접미사로 후보 목록을 찾는다.
+    key = SPAWNS[side] if side in SPAWNS else side + SPAWN_SUFFIX
+    for position in (unit[POSITION], *board[key]):
+        x, y = point(position)
+        if 0 <= x < columns and 0 <= y < rows:
+            yield position
+
+
+def plan_formation(board: dict, units: list[dict]) -> list[tuple[dict, dict]] | None:
+    """큰 체급부터 완전 배치를 찾는다. 입력은 변경하지 않으며 실패하면 None을 반환한다."""
+    ordered = sorted(units, key=size_rank, reverse=True)
+    blocked = {point(cell) for cell in board[BLOCKED]}
+    positions = find_placement(
+        ordered, blocked,
+        lambda unit: _formation_candidates(board, unit),
+        lambda unit, position: footprint(unit, position, board),
+    )
+    return None if positions is None else list(zip(ordered, positions))
