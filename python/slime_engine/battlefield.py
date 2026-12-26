@@ -4,10 +4,12 @@ from collections.abc import Iterable, Iterator, Set
 from enum import Enum, auto
 
 from .billboard import POSITION
-from .geometry import COLUMNS, ROWS, point
+from .geometry import COLUMN, COLUMNS, ROW, ROWS, point
 from .spawn import SPAWNS
 from .terrain import BRIDGES
 
+GROUND_OVERRIDES = "groundOverrides"
+TEXTURE_KEY = "textureKey"
 ROLE = "role"
 SCENERY = "scenery"
 OBSTACLE = "obstacle"
@@ -128,3 +130,38 @@ def validate_spawns(data: dict, columns: int, rows: int, blocked: Set[Cell]) -> 
         raise ValueError("전투필드 스폰 후보는 180도 회전 대칭이어야 합니다.")
     if blocked & (allies | enemies):
         raise ValueError("전투필드 스폰 후보가 차단 칸과 겹칩니다.")
+
+
+def validate_ground_overrides(
+    data: dict, columns: int, rows: int, *, allowed_textures: Set[str] | None = None,
+) -> None:
+    """원본 지면 외형의 형식과 좌표를 검사한다. 발행자가 목록을 제공하면 등록 여부도 확인한다."""
+    overrides = data.get(GROUND_OVERRIDES, [])
+    if not isinstance(overrides, list):
+        raise ValueError("전투필드 지면 외형은 목록이어야 합니다.")
+    positions = set()
+    for item in overrides:
+        if not isinstance(item, dict) or set(item) != {POSITION, TEXTURE_KEY}:
+            raise ValueError("전투필드에 허용되지 않은 지면 외형입니다.")
+        texture = item[TEXTURE_KEY]
+        if (not isinstance(texture, str) or not texture
+                or (allowed_textures is not None and texture not in allowed_textures)):
+            raise ValueError("전투필드에 허용되지 않은 지면 외형입니다.")
+        position = item[POSITION]
+        if not isinstance(position, dict) or set(position) != {COLUMN, ROW}:
+            raise ValueError("전투필드 지면 외형 좌표 오류")
+        x, y = point(position)
+        if (type(x) is not int or type(y) is not int
+                or not (0 <= x < columns and 0 <= y < rows) or (x, y) in positions):
+            raise ValueError("전투필드 지면 외형 좌표 범위 오류 또는 중복")
+        positions.add((x, y))
+
+
+def validate_explicit_field(
+    data: dict, *, allowed_textures: Set[str] | None = None,
+) -> tuple[int, int, set[Cell]]:
+    """원본 명시적 전장을 발행 검사 순서로 검증한다. 배치물 점유 검사는 호출자가 이어서 수행한다."""
+    columns, rows, blocked = explicit_grid(data)
+    validate_ground_overrides(data, columns, rows, allowed_textures=allowed_textures)
+    validate_spawns(data, columns, rows, blocked)
+    return columns, rows, blocked

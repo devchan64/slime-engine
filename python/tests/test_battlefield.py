@@ -3,7 +3,8 @@
 from unittest import TestCase
 
 from slime_engine.battlefield import (
-    PlacementIssue, explicit_blocked_cells, explicit_grid, opposing_spawns, placement_issue, terrain_cells, validate_spawns,
+    PlacementIssue, explicit_blocked_cells, explicit_grid, opposing_spawns, placement_issue, terrain_cells,
+    validate_explicit_field, validate_ground_overrides, validate_spawns,
 )
 
 
@@ -98,3 +99,25 @@ class ExplicitFieldTests(TestCase):
             data = self.field | change
             with self.subTest(change=change), self.assertRaisesRegex(ValueError, message):
                 validate_spawns(data, *explicit_grid(data))
+
+    def test_ground_texture_catalog_is_optional_and_empty_catalog_is_strict(self):
+        item = dict(position=dict(column=2, row=1), textureKey="soil")
+        field = dict(groundOverrides=[item])
+        validate_ground_overrides({}, 3, 2)
+        validate_ground_overrides(field, 3, 2)
+        validate_ground_overrides(field, 3, 2, allowed_textures={"soil"})
+        with self.assertRaisesRegex(ValueError, "허용되지 않은"):
+            validate_ground_overrides(field, 3, 2, allowed_textures=set())
+
+    def test_invalid_ground_precedes_missing_spawn(self):
+        field = dict(columns=3, rows=2, terrain=["ggg", "ggg"], obstacleLayout="explicit")
+        item = dict(position=dict(column=2, row=1), textureKey="soil")
+        for overrides in (
+            None, {}, [None], [item, item], [dict(item, extra=True)], [dict(item, textureKey=[])],
+            [dict(item, textureKey="")], [dict(item, position={})], [dict(item, position=dict(column=True, row=0))],
+            [dict(item, position=dict(column=3, row=0))], [dict(item, position=dict(column=0, row=-1))],
+        ):
+            with self.subTest(overrides=overrides), self.assertRaisesRegex(ValueError, "지면 외형"):
+                validate_explicit_field(dict(field, groundOverrides=overrides))
+        with self.assertRaisesRegex(ValueError, "스폰 후보"):
+            validate_explicit_field(dict(field, groundOverrides=[item]))

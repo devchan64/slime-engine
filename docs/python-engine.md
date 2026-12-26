@@ -126,6 +126,10 @@ Python 1.10부터 소비자 저장소 루트에서 실행 환경의 `python -m s
 
 ## Python 1.19의 명시적 전투필드 검사
 
+`battlefield.validate_explicit_field(data)`는 명시적 전장의 격자, 지면 외형, 스폰 후보를 차례로 검사하고 격자 검사와 같은 결과를 반환한다. 실패하면 첫 오류를 `ValueError`로 알린다. 배치물 점유는 별도로 검사한다.
+
+`battlefield.validate_ground_overrides(data, columns, rows)`는 생략 가능한 `groundOverrides` 목록에서 빈 문자열이 아닌 `textureKey`와 격자 안의 중복 없는 정수 좌표 `position`을 확인한다. 두 함수 모두 `allowed_textures`를 지정하면 해당 집합에 있는 외형만 허용한다.
+
 `battlefield.explicit_grid(data)`는 원본 문서의 크기, 명시적 장애물 배치 방식, 교량 금지, 지형 코드를 순서대로 확인한다. 결과는 열 수, 행 수, 차단 칸 집합이다. 이 값을 `battlefield.validate_spawns(data, *grid)`에 전달하면 진영마다 네 개 이상의 서로 다른 정수 좌표가 있는지, 경계 안에서 양 진영이 겹치지 않고 180도 대칭이며 차단 칸을 피하는지 확인한다.
 
 위반 시 두 함수는 `ValueError`를 발생시킨다. 후보 순서는 유지하며 추첨하지 않는다. 좌표 쌍이 이미 위치 객체로 변환된 저장 전투에는 이 문서 검사를 적용하지 않는다.
