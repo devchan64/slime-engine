@@ -155,3 +155,9 @@ Python 1.10부터 소비자 저장소 루트에서 실행 환경의 `python -m s
 `terrain.field_blocked_cells(terrain, tile_rows, codes)`는 원본 차단 좌표와 타일 차단을 합쳐 교량 양 끝을 제외한 상판만 연다. 지면 원본은 유지한다. 크기가 다르면 `ValueError`, 등록되지 않은 문자는 `KeyError`를 낸다. 별도 편집 범례는 `blocked_tiles`로 지정한다. 빌보드 점유는 결과에 추가한다.
 
 `terrain.bridge_deck_positions(bridge)`는 검증된 직선 교량의 상판 좌표를 시작점 순서로 반환한다. `terrain.reachable_cells(..., elevations=heights, bridges=bridges)`에 같은 교량을 넘기면 상판 고도와 옆면 진입 제한을 적용한다. 상판 좌표에 추가된 장식의 차단은 유지한다.
+
+## Python 1.26의 야외 교량 검증
+
+`bridges.validate_field_bridges(surface)`는 원본의 `bridges`가 비어 있거나 생략되면 바로 반환한다. 교량이 있으면 지면 고도표와 크기를 확인한 뒤 ID 중복, 정수 좌표와 경계, 직선 구간, 상판 높이(1~20), 진입점을 포함한 점유 중복을 검사한다. 양 끝의 지면은 상판과 한 단계 이내여야 하고 중간 지면은 상판보다 낮아야 한다. 첫 오류에 `ValueError`를 발생시키며 원본을 변경하지 않는다.
+
+원본과 편집 후보는 각각 검사한다. 재질과 등록 ID 형식은 발행자가 확인한다. 양 끝만 기록한 조우 자료에는 `bridges.validate_bridge_bounds(start, end, columns, rows)`와 `terrain.is_bridge_span`을 사용한다. 이전 전투의 교량에는 야외 원본 검사를 적용하지 않는다.
