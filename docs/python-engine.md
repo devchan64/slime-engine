@@ -141,3 +141,9 @@ Python 1.10부터 소비자 저장소 루트에서 실행 환경의 `python -m s
 `battlefield.explicit_grid(data)`는 원본 문서의 크기, 명시적 장애물 배치 방식, 교량 금지, 지형 코드를 순서대로 확인한다. 결과는 열 수, 행 수, 차단 칸 집합이다. 이 값을 `battlefield.validate_spawns(data, *grid)`에 전달하면 진영마다 네 개 이상의 서로 다른 정수 좌표가 있는지, 경계 안에서 양 진영이 겹치지 않고 180도 대칭이며 차단 칸을 피하는지 확인한다.
 
 위반 시 두 함수는 `ValueError`를 발생시킨다. 후보 순서는 유지하며 추첨하지 않는다. 좌표 쌍이 이미 위치 객체로 변환된 저장 전투에는 이 문서 검사를 적용하지 않는다.
+
+## Python 1.24의 도시 격자
+
+`city.city_grid(data)`는 양의 정수인 `columns`와 `rows`, 그 크기에 맞는 문자열 행 목록 `terrainRows`를 읽는다. `city.TERRAIN_CODES`에 없는 코드는 `ValueError`로 거부한다. 반환값은 왼쪽 위를 (0, 0)으로 한 지형 차단 칸 집합과 정수 고도표 사본이다. 물·얕은 물·깊은 물·바위(`w h q b`)를 차단한다. 건물과 장식 점유는 호출자가 추가한다. 코드표를 JSON으로 보낼 때는 `dict(city.TERRAIN_CODES)`로 복사한다.
+
+`city.city_elevations(data)`는 도시 고도표만 읽는다. 생략하거나 null인 고도표는 0으로 채우고, 명시한 고도표는 0~20 정수 배열만 허용한다. 크기나 값이 잘못되면 `ElevationGridError`가 발생한다. 도시 편집기의 최소 크기, 시설과 출구 규칙은 별도로 검사한다.
