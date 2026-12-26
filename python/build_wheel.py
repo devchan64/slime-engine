@@ -28,9 +28,10 @@ def build(directory: Path) -> Path:
     """이전 빌드의 잔여 모듈이 섞이지 않도록 새 디렉터리에서 빌드한다."""
     copyfile(ROOT / PROJECT, directory / PROJECT)
     copyfile(ROOT.parent / LICENSE, directory / LICENSE)
-    (directory / PACKAGE).mkdir()
-    for source in (ROOT / PACKAGE).glob("*.py"):
-        copyfile(source, directory / PACKAGE / source.name)
+    for source in (ROOT / PACKAGE).rglob("*.py"):
+        target = directory / source.relative_to(ROOT)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        copyfile(source, target)
     subprocess.run(
         [sys.executable, "-m", "pip", "wheel", "--no-index", "--no-deps", "--no-build-isolation", "."],
         cwd=directory, env=BUILD_ENV, check=True,

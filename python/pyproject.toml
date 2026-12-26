@@ -9,8 +9,8 @@ requires-python = ">=3.10"
 description = "Grid traversal and deterministic battle calculations for SLIME"
 license = {file = "LICENSE"}
 
-[tool.setuptools]
-packages = ["slime_engine"]
+[tool.setuptools.packages.find]
+include = ["slime_engine", "slime_engine.*"]
 
 [tool.setuptools.dynamic]
 version = {attr = "slime_engine.__version__"}
