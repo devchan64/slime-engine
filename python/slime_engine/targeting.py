@@ -1,4 +1,4 @@
-"""전투에서 기준 칸의 맨해튼 거리로 기본 공격과 스킬의 사거리를 판정한다."""
+"""전투 사거리, 공격 대상, 호위자와 회복 행동을 판정한다."""
 
 from collections.abc import Callable, Iterable
 
@@ -11,6 +11,7 @@ UNIT_ID = "id"
 HP = "hp"
 PROTECTED_BY_ID = "protectedById"
 PROTECTING_ID = "protectingId"
+AP_COST = "apCost"
 ATTACK_RANGE = "range"
 MINIMUM_RANGE = "minimumRange"
 MAXIMUM_RANGE = "maximumRange"
@@ -63,3 +64,21 @@ def intercepting_guard(units: Iterable[dict], target: dict, battlefield: dict) -
         ):
             return guard
     return None
+
+
+RecoveryChoice = tuple[str, dict, dict]
+
+
+def preferred_recovery(
+    choices: Iterable[RecoveryChoice], *, restored: Callable[[dict, dict], int],
+) -> RecoveryChoice | None:
+    """실행 가능한 (스킬 ID, 스킬, 대상) 중 실제 회복량이 가장 큰 행동을 고른다.
+
+    restored는 스킬과 대상을 받아 초과 회복을 제외한 양을 같은 단위로 반환한다.
+    동률이면 AP 비용, 대상 ID, 스킬 ID가 작은 순서로 선택한다. 후보가 없으면 None이다.
+    """
+    def rank(choice: RecoveryChoice) -> tuple[int, int, str, str]:
+        action_id, skill, target = choice
+        return -restored(skill, target), skill[AP_COST], target[UNIT_ID], action_id
+
+    return min(choices, key=rank, default=None)

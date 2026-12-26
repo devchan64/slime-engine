@@ -1,5 +1,6 @@
 """전투의 정수 표시 HP와 0.01 HP 단위 계산을 연결한다."""
 
+from fractions import Fraction
 from typing import NamedTuple
 
 HP_SCALE = 100
@@ -29,3 +30,8 @@ def damage_loss(current_hundredths: int, damage: int) -> int:
 def effective_recovery(current_hundredths: int, maximum_hp: int, amount_hundredths: int) -> int:
     """현재 체력이 정수 최대 HP 이내일 때 실제로 회복 가능한 양을 0.01 HP 단위로 계산한다."""
     return min(maximum_hp * HP_SCALE - current_hundredths, amount_hundredths)
+
+
+def health_ratio(current_hundredths: int, maximum_hp: int) -> Fraction:
+    """0.01 HP 단위 현재 체력을 양의 정수 최대 HP와 비교한다. 표시값으로 올리지 않는다."""
+    return Fraction(current_hundredths, maximum_hp * HP_SCALE)

@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from slime_engine.health import battle_health, damage_loss, effective_recovery, exact_health
+from slime_engine.health import battle_health, damage_loss, effective_recovery, exact_health, health_ratio
 
 
 class HealthTests(TestCase):
@@ -25,3 +25,10 @@ class HealthTests(TestCase):
         self.assertEqual(effective_recovery(950, 10, 19), 19)
         self.assertEqual(effective_recovery(950, 10, 75), 50)
         self.assertEqual(effective_recovery(1000, 10, 1), 0)
+
+    def test_half_health_includes_exact_boundary_without_rounding(self):
+        self.assertLess(health_ratio(449, 9), 0.5)
+        self.assertEqual(health_ratio(450, 9), 0.5)
+        self.assertGreater(health_ratio(451, 9), 0.5)
+        with self.assertRaises(ZeroDivisionError):
+            health_ratio(1, 0)

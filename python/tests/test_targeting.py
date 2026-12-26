@@ -4,7 +4,7 @@ from unittest import TestCase
 
 from slime_engine.costs import FollowUp, follow_up_availability
 from slime_engine.geometry import cells_in_range, point
-from slime_engine.targeting import in_attack_range, intercepting_guard, preferred_target, skill_range
+from slime_engine.targeting import in_attack_range, intercepting_guard, preferred_recovery, preferred_target, skill_range
 
 
 class TargetingTests(TestCase):
@@ -59,3 +59,25 @@ class InterceptionTests(TestCase):
         ):
             with self.subTest(change=change):
                 self.assertIsNone(intercepting_guard([dict(self.guard, **change)], self.target, self.field))
+
+
+class RecoveryTests(TestCase):
+    def test_effective_gain_then_cost_target_and_action(self):
+        choices = [
+            ("a", dict(apCost=1, power=50), dict(id="a", missing=10)),
+            ("a", dict(apCost=3, power=20), dict(id="a", missing=20)),
+            ("a", dict(apCost=2, power=20), dict(id="b", missing=20)),
+            ("b", dict(apCost=2, power=20), dict(id="a", missing=20)),
+            ("a", dict(apCost=2, power=20), dict(id="a", missing=20)),
+        ]
+        def restored(skill, target):
+            return min(skill["power"], target["missing"])
+
+        self.assertIsNone(preferred_recovery([], restored=restored))
+        for end in range(1, len(choices) + 1):
+            self.assertIs(preferred_recovery(iter(choices[:end]), restored=restored), choices[end - 1])
+
+    def test_equal_ranks_keep_first_without_comparing_payloads(self):
+        first = ("heal", dict(apCost=1), dict(id="a", hp=1))
+        other = ("heal", dict(apCost=1), dict(id="a", hp=2))
+        self.assertIs(preferred_recovery([first, other], restored=lambda skill, target: 1), first)
