@@ -25,6 +25,20 @@ class RouteSelectionTests(TestCase):
         self.assertEqual([total for total, _, _ in results], [1, 2, 3, 6])
         self.assertEqual(path_cells(results[-1][2]), [cell(1), cell(2)])
 
+    def test_path_dependent_ranges_are_shared_by_all_targets_at_each_arrival(self):
+        paths = [(0, cell(0), ()), (1, cell(1), ((1, 0),)), (2, cell(2), ((1, 0), (2, 0)))]
+        targets = [(cell(3), 2), (cell(4), 1)]
+        calls = []
+
+        def ranges(path):
+            calls.append(path)
+            if len(path) == 1:
+                yield 2, 3
+
+        result = best_approach(paths, targets, ranges, position=itemgetter(0), priority=itemgetter(1))
+        self.assertEqual(result, (1, 1, cell(1), targets[1]))
+        self.assertEqual(calls, [(), ((1, 0),)])
+
     def test_rank_breaks_cost_tie_and_keeps_first_matching_path(self):
         targets = [(cell(3), 1), (cell(0, 3), 2)]
         routes = [(1, cell(0, 1), ((0, 1),)), (1, cell(1), ((1, 0),)), (2, cell(2), ((1, 0), (2, 0)))]

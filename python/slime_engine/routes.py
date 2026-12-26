@@ -139,6 +139,7 @@ def path_cells(path: tuple[tuple[int, int], ...]) -> list[dict]:
 def best_approach(routes, targets, ranges, *, position, priority):
     """비용순 후보 중 대상과의 거리가 허용 구간에 드는 첫 접근 방법을 고른다.
 
+    ranges에는 고정 거리 구간 목록 또는 경로를 받아 가능한 구간을 반환하는 함수를 준다.
     같은 비용에서는 priority가 작은 대상을 우선하고 순위까지 같으면 탐색 순서를
     유지한다. 이동이 필요 없으면 첫 칸만 None이고 접근할 수 없으면 결과가 None이다.
     """
@@ -146,9 +147,12 @@ def best_approach(routes, targets, ranges, *, position, priority):
     for total, origin, path in routes:
         if best is not None and total > best[0]:
             break
+        available = tuple(ranges(path)) if callable(ranges) else ranges
+        if not available:
+            continue
         for target in targets:
             steps = grid_distance(origin, position(target))
-            if not any(within_range(steps, low, high) for low, high in ranges):
+            if not any(within_range(steps, low, high) for low, high in available):
                 continue
             rank = priority(target)
             if best is None or rank < best[1]:
