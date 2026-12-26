@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 
-from .geometry import BLOCKED, COLUMN, COLUMNS, END, ROW, ROWS, START, grid_distance, point
+from .geometry import BLOCKED, COLUMN, COLUMNS, END, ROW, ROWS, START, distance, grid_distance, point
 
 BRIDGES = "bridges"
 ELEVATION = "elevation"
@@ -21,6 +21,14 @@ def permits_adjacent_step(start: dict, end: dict, surface: dict) -> bool:
         and contains(surface, end)
         and end not in surface.get(BLOCKED, [])
     )
+
+
+def is_bridge_span(start: tuple[int, int], end: tuple[int, int], *, require_deck: bool) -> bool:
+    """양 끝이 서로 다른 수평·수직 구간인지 검사한다. 상판이 필요하면 중간 칸이 하나 이상 있어야 한다."""
+    if start[0] != end[0] and start[1] != end[1]:
+        return False
+    minimum_steps = 2 if require_deck else 1
+    return distance(start, end) >= minimum_steps
 
 
 def enumerate_bridge_cells(current_bridge_record: dict) -> list[dict]:
@@ -71,6 +79,15 @@ def surface_height(terrain: dict, pos: dict) -> int:
 
 def _within_one_level(first: int, second: int) -> bool:
     return abs(first - second) <= 1
+
+
+def validate_bridge_clearance(ground_height: int, deck_height: int, *, endpoint: bool) -> None:
+    """진입점에서는 한 단계 차이를 허용하고 중간 칸에서는 상판 아래의 지면만 허용한다."""
+    if endpoint:
+        if not _within_one_level(ground_height, deck_height):
+            raise ValueError("교량 진입점과 상판의 높이 차이는 1 이하여야 합니다.")
+    elif ground_height >= deck_height:
+        raise ValueError("교량 상판은 아래 지면보다 높아야 합니다.")
 
 
 def adjacent_height_step(start: dict, end: dict, heights: list) -> bool:
