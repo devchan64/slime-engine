@@ -181,6 +181,51 @@ def _within_one_level(first: int, second: int) -> bool:
     return abs(first - second) <= 1
 
 
+def _permits_field_crossing(
+    terrain: dict,
+    origin: tuple[int, int],
+    target: tuple[int, int],
+    blocked_edges: Set[frozenset[tuple[int, int]]],
+    *,
+    deck: Set[tuple[int, int]] | None = None,
+) -> bool:
+    """인접한 두 칸의 경계와 높이를 검사한다. 탐색 중에는 상판 목록으로 교량 검색을 줄인다."""
+    if blocked_edges and frozenset((origin, target)) in blocked_edges:
+        return False
+    version = terrain.get(MOVEMENT_VERSION, RAMP_MOVEMENT)
+    if deck is not None and origin not in deck and target not in deck and version == HEIGHT_MOVEMENT:
+        heights = terrain.get(ELEVATIONS)
+        return heights is None or _within_one_level(heights[origin[1]][origin[0]], heights[target[1]][target[0]])
+
+    start = {COLUMN: origin[0], ROW: origin[1]}
+    end = {COLUMN: target[0], ROW: target[1]}
+    if not resolve_bridge_step(start, end, terrain):
+        return False
+    # 미등록 버전에서도 손상된 고도표의 읽기 오류는 숨기지 않는다.
+    allowed = permits_elevation_change(
+        terrain, start, end, height_at=surface_height,
+        use_ramps=version == RAMP_MOVEMENT, coordinates_only=True,
+    )
+    return version in (HEIGHT_MOVEMENT, RAMP_MOVEMENT) and allowed
+
+
+def permits_field_step(
+    terrain: dict,
+    start: dict,
+    end: dict,
+    *,
+    walkable: Set[tuple[int, int]],
+    blocked_edges: Set[frozenset[tuple[int, int]]] = frozenset(),
+) -> bool:
+    """현재 칸에서 이동 가능한 목적지인지 확인한다. 출발 칸은 점유 중이어도 이탈할 수 있다."""
+    origin, target = point(start), point(end)
+    if distance(origin, target) != 1 or target not in walkable:
+        return False
+    if not contains(terrain, start) or not contains(terrain, end):
+        return False
+    return _permits_field_crossing(terrain, origin, target, blocked_edges)
+
+
 def reachable_cells(
     start: tuple[int, int],
     columns: int,
@@ -200,7 +245,7 @@ def reachable_cells(
     if not (0 <= column < columns and 0 <= row < rows) or start in blocked:
         raise ValueError("출발점은 통행 가능한 칸이어야 합니다.")
 
-    surface = {BRIDGES: bridges}
+    surface = {BRIDGES: bridges, MOVEMENT_VERSION: HEIGHT_MOVEMENT}
     deck = {cell for bridge in bridges for cell in bridge_deck_positions(bridge)}
     if elevations is not None:
         surface[ELEVATIONS] = elevations
@@ -208,21 +253,10 @@ def reachable_cells(
     pending = deque([start])
     while pending:
         current = pending.popleft()
-        x, y = current
         for _, neighbor in bounded_neighbors(current, columns, rows, FACING_VECTORS):
             if neighbor in blocked or neighbor in reached:
                 continue
-            if blocked_edges and frozenset((current, neighbor)) in blocked_edges:
-                continue
-            nx, ny = neighbor
-            if current in deck or neighbor in deck:
-                origin = {COLUMN: x, ROW: y}
-                target = {COLUMN: nx, ROW: ny}
-                if not resolve_bridge_step(origin, target, surface):
-                    continue
-                if not _within_one_level(surface_height(surface, origin), surface_height(surface, target)):
-                    continue
-            elif elevations is not None and not _within_one_level(elevations[y][x], elevations[ny][nx]):
+            if not _permits_field_crossing(surface, current, neighbor, blocked_edges, deck=deck):
                 continue
             reached.add(neighbor)
             pending.append(neighbor)
