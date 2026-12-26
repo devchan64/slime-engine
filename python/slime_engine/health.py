@@ -1,0 +1,31 @@
+"""전투의 정수 표시 HP와 0.01 HP 단위 계산을 연결한다."""
+
+from typing import NamedTuple
+
+HP_SCALE = 100
+
+
+class BattleHealth(NamedTuple):
+    displayed: int
+    offset: int
+
+
+def battle_health(hundredths: int) -> BattleHealth:
+    """0 이상의 실제 체력을 올림한 HP와 올림으로 늘어난 0.01 HP 단위 차이로 나눈다."""
+    displayed = (hundredths + HP_SCALE - 1) // HP_SCALE
+    return BattleHealth(displayed, displayed * HP_SCALE - hundredths)
+
+
+def exact_health(displayed: int, offset: int = 0) -> int:
+    """오프셋 없는 이전 전투는 정수 HP로 읽고, 쓰러진 뒤 남은 오프셋은 무시한다."""
+    return max(0, displayed * HP_SCALE - offset)
+
+
+def damage_loss(current_hundredths: int, damage: int) -> int:
+    """정수 피해 중 실제로 잃는 체력만 0.01 HP 단위로 돌려준다. 초과 피해는 흡수 대상에서 제외한다."""
+    return min(current_hundredths, damage * HP_SCALE)
+
+
+def effective_recovery(current_hundredths: int, maximum_hp: int, amount_hundredths: int) -> int:
+    """현재 체력이 정수 최대 HP 이내일 때 실제로 회복 가능한 양을 0.01 HP 단위로 계산한다."""
+    return min(maximum_hp * HP_SCALE - current_hundredths, amount_hundredths)
