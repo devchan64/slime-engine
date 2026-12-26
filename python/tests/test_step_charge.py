@@ -2,10 +2,22 @@ from unittest import TestCase
 from unittest.mock import Mock
 
 from slime_engine.battle_routes import battle_step_charge, forecast_route
-from slime_engine.costs import charge_step, recovered_ap
+from slime_engine.costs import charge_step, recover_action_points, recovered_ap
 
 
 class StepChargeTests(TestCase):
+    def test_recovery_rate_and_carry_are_independent(self):
+        for carry, expected in [(True, 1), (False, 3)]:
+            result = recover_action_points(-2, 7, 1, recovery_basis_points=6000, carry_over=carry)
+            self.assertEqual(result, expected)
+        self.assertEqual(recover_action_points(-2, 7, 1, recovery_basis_points=0, carry_over=True), -2)
+        self.assertEqual(recover_action_points(4, 7, 0, recovery_basis_points=10000, carry_over=True), 7)
+        for invalid in (-1, 10001, 0.5, True):
+            with self.assertRaises(ValueError):
+                recover_action_points(0, 7, 0, recovery_basis_points=invalid, carry_over=True)
+        with self.assertRaises(ValueError):
+            recover_action_points(0, 7, 0, recovery_basis_points=5000, carry_over=1)
+
     def test_no_draw_below_base_and_no_clamp_after_extra(self):
         rule = dict(baseCost=2, extraCost=3, extraChanceBasisPoints=10000)
         draw = Mock(return_value=9999)

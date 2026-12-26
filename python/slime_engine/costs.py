@@ -102,12 +102,24 @@ def maximum_ap(
     return max(minimum_ap, limit - weight_grams // grams_per_ap)
 
 
+def recover_action_points(
+    balance: int, maximum: int, penalty: int, *, recovery_basis_points: int, carry_over: bool,
+) -> int:
+    """회복량만 내림해 페널티를 빼고, 이월할 때는 음수 잔액도 유지한다."""
+    if type(carry_over) is not bool:
+        raise ValueError("잔액 이월 여부는 불리언이어야 합니다.")
+    if type(recovery_basis_points) is not int or not 0 <= recovery_basis_points <= BASIS_POINTS:
+        raise ValueError("회복률은 0~10000 사이의 정수여야 합니다.")
+    gain = max(0, maximum * recovery_basis_points // BASIS_POINTS - penalty)
+    starting_balance = balance if carry_over else 0
+    return min(maximum, starting_balance + gain)
+
+
 def recovered_ap(balance: int, maximum: int, penalty: int, *, policy: int | None) -> int:
-    """정책 2는 음수 잔액도 이월한다. 이전 저장본과 미등록 정책은 최대치에서 페널티를 뺀다."""
+    """구버전 호출 호환용이다. 새 호출은 recover_action_points에 비율과 이월 여부를 넘긴다."""
     if policy != CARRY_OVER_POLICY:
         return max(0, maximum - penalty)
-    gain = max(0, maximum // 2 - penalty)
-    return min(maximum, balance + gain)
+    return recover_action_points(balance, maximum, penalty, recovery_basis_points=BASIS_POINTS // 2, carry_over=True)
 
 
 def scale_amount(amount: int, basis_points: int, *, units_per_point: int = 1) -> int:
