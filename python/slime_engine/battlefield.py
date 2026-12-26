@@ -38,7 +38,8 @@ MOVEMENT_TILES = MappingProxyType({
     "J": "fractured-bedrock", "K": "angular-quarry-scree",
 })
 # 전투 팔레트는 야외 범례를 상속하되 장애물 외형을 이동 비용보다 세분한다.
-PALETTE_OBSTACLES = MappingProxyType({"r": "rock", "t": "thicket", "y": "tree-base"})
+TREE_BASE = "tree-base"
+PALETTE_OBSTACLES = MappingProxyType({"r": "rock", "t": "thicket", "y": TREE_BASE})
 PALETTE_OVERRIDES = MappingProxyType({
     **PALETTE_OBSTACLES, "e": MOVEMENT_TILES["e"], "R": MOVEMENT_TILES["R"],
 })
