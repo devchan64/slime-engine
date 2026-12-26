@@ -1,6 +1,7 @@
 """정수 비율 계산과 확률에 따라 추가되는 이동 비용. 잔액과 난수 상태는 호출자가 소유한다."""
 
 from collections.abc import Callable, Iterable
+from enum import Enum, auto
 from typing import NamedTuple
 
 BASIS_POINTS = 10_000
@@ -44,6 +45,21 @@ def roll_extra_cost(rule: dict, draw: Callable[[], int]) -> tuple[int | None, in
         return None, 0
     roll = draw()
     return roll, rule[EXTRA_COST] if roll < chance else 0
+
+
+class FollowUp(Enum):
+    GUARANTEED = auto()
+    CONDITIONAL = auto()
+    UNAVAILABLE = auto()
+
+
+def follow_up_availability(balance: int, minimum: int, maximum: int, action_cost: int) -> FollowUp:
+    """이동 비용 범위로 후속 행동 가능성을 분류한다. 추첨이나 잔액 변경은 하지 않는다."""
+    if balance >= maximum + action_cost:
+        return FollowUp.GUARANTEED
+    if balance >= minimum + action_cost:
+        return FollowUp.CONDITIONAL
+    return FollowUp.UNAVAILABLE
 
 
 class StepCharge(NamedTuple):

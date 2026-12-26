@@ -4,7 +4,7 @@ from collections import deque
 from heapq import heappop, heappush
 
 from .facing import DOWN, FACING_VECTORS, LEFT, RIGHT, UP
-from .geometry import BLOCKED, COLUMN, COLUMNS, ROW, ROWS, grid_distance, point
+from .geometry import BLOCKED, COLUMN, COLUMNS, ROW, ROWS, grid_distance, point, within_range
 
 NEIGHBORS = tuple(FACING_VECTORS[key] for key in (UP, LEFT, RIGHT, DOWN))
 
@@ -134,7 +134,7 @@ def best_approach(routes, targets, ranges, *, position, priority):
             break
         for target in targets:
             steps = grid_distance(origin, position(target))
-            if not any(low <= steps <= high for low, high in ranges):
+            if not any(within_range(steps, low, high) for low, high in ranges):
                 continue
             rank = priority(target)
             if best is None or rank < best[1]:

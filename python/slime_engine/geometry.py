@@ -72,6 +72,11 @@ def rectangle_cells(origin: dict, width: int, height: int):
             yield x + dx, y + dy
 
 
+def within_range(steps: int, minimum: int, maximum: int) -> bool:
+    """최소·최대 거리를 모두 포함한다. 뒤집힌 범위에는 어떤 거리도 속하지 않는다."""
+    return minimum <= steps <= maximum
+
+
 def cells_in_range(origin: dict, board: dict, minimum: int, maximum: int) -> list[dict]:
     """보드 안에서 맨해튼 거리의 양 끝을 포함해 행 우선 순서로 반환한다."""
     x, y = point(origin)
@@ -79,7 +84,7 @@ def cells_in_range(origin: dict, board: dict, minimum: int, maximum: int) -> lis
         dict(column=col, row=row)
         for row in range(max(0, y - maximum), min(board[ROWS], y + maximum + 1))
         for col in range(max(0, x - maximum), min(board[COLUMNS], x + maximum + 1))
-        if minimum <= distance((x, y), (col, row)) <= maximum
+        if within_range(distance((x, y), (col, row)), minimum, maximum)
     ]
 
 

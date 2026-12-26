@@ -88,6 +88,10 @@ Python 1.10부터 소비자 저장소 루트에서 실행 환경의 `python -m s
 
 경로의 limit은 걸음 수다. 기대 비용과 보수적 최대 비용은 모두 1 AP당 10,000 단위로 비교하며 저장 비용표가 없는 전투는 한 칸당 1 AP로 탐색한다. 비용표가 있으면 `battle_routes.forecast_route(board, path)`와 `battle_routes.cost_at(board, pos)`가 같은 목적지 규칙을 읽는다. 최소·최대 비용은 AP 단위이며 기대 비용은 10,000배 정수다. 추첨과 잔액 변경은 호출자가 담당한다.
 
+`targeting.in_attack_range(unit, origin, target)`는 원점과 대상의 열·행만 비교하며 최소·최대 사거리를 포함한다. `targeting.preferred_target(actor, targets)`는 생존한 적 목록에서 사거리 안의 가장 가까운 적을 우선한다. 모두 벗어나면 가장 가까운 후보를 반환한다. 동률이면 입력 순서를 유지하며 priority를 지정하면 그 값이 작은 후보가 먼저다. 빈 목록은 ValueError를 발생시킨다.
+
+`costs.follow_up_availability(balance, minimum, maximum, action_cost)`는 AP 단위의 잔액이 최대 이동 비용과 행동 비용을 감당하면 GUARANTEED, 최소 이동 비용에서만 가능하면 CONDITIONAL, 그 외에는 UNAVAILABLE을 반환한다.
+
 `weighted_routes`는 비용이 높아도 걸음 수가 적은 후보를 계속 탐색한다. `first_arrivals`는 이 결과에서 출발점을 제외하고 각 목적지에 처음 도착한 경로를 한 번씩 반환한다. `path_cells`는 경로의 좌표 쌍을 이동 순서대로 복사한다.
 
 `best_approach`는 비용순 경로, 반복 조회할 수 있는 대상과 거리 구간, 위치와 우선순위를 읽는 함수를 받는다. 최소 비용이 같을 때만 대상 우선순위를 비교한다. 성공하면 비용·우선순위·첫 이동 칸·대상을 반환한다. 이미 사거리 안이면 첫 칸이 None이고 접근할 수 없으면 반환값이 None이다. 실제 비용 정책과 우선순위 기준은 서버가 정한다.
