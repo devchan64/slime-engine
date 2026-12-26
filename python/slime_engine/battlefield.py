@@ -1,6 +1,6 @@
 """전투 격자의 명시적 장애물 점유와 양 진영의 시작 위치를 대조한다."""
 
-from collections.abc import Set
+from collections.abc import Iterable, Iterator, Set
 from enum import Enum, auto
 
 from .billboard import POSITION
@@ -10,7 +10,32 @@ ROLE = "role"
 SCENERY = "scenery"
 OBSTACLE = "obstacle"
 BLOCKED_CELLS = "blockedCells"
+TERRAIN = "terrain"
+EXPLICIT_LAYOUT = "explicit"
+# 명시적 장애물 전투필드의 문자 형식이다. 야외 지도와 과거 저장 전투에는 적용하지 않는다.
+EXPLICIT_TERRAIN_CODES = frozenset("gdfprtabvlmucesyxkRABCDEFGHIJK")
+EXPLICIT_BLOCKED_CODES = frozenset("brtxyk")
 Cell = tuple[int, int]
+
+
+def terrain_cells(rows: Iterable[Iterable[str]]) -> Iterator[tuple[int, int, str]]:
+    """원본 문자 행 또는 이미 해석한 타일 행을 행 우선으로 순회한다. 지형을 변환하지 않는다."""
+    for y, row in enumerate(rows):
+        for x, tile in enumerate(row):
+            yield x, y, tile
+
+
+def explicit_blocked_cells(terrain: list[str], columns: int, rows: int) -> set[Cell]:
+    """장애물 선언과 독립적으로 전투필드 지형에서 차단 칸을 읽는다. 잘못된 행은 거부한다."""
+    if type(columns) is not int or type(rows) is not int or columns <= 0 or rows <= 0:
+        raise ValueError("전투필드 크기 오류")
+    if not isinstance(terrain, list) or len(terrain) != rows or any(
+        not isinstance(row, str) or len(row) != columns for row in terrain
+    ):
+        raise ValueError("전투필드 지형과 필드 크기 불일치")
+    if any(set(row) - EXPLICIT_TERRAIN_CODES for row in terrain):
+        raise ValueError("전투필드에 물 또는 미등록 지형이 있습니다.")
+    return {(x, y) for x, y, code in terrain_cells(terrain) if code in EXPLICIT_BLOCKED_CODES}
 
 
 class PlacementIssue(Enum):

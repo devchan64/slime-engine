@@ -2,7 +2,7 @@
 
 from unittest import TestCase
 
-from slime_engine.battlefield import PlacementIssue, opposing_spawns, placement_issue
+from slime_engine.battlefield import PlacementIssue, explicit_blocked_cells, opposing_spawns, placement_issue, terrain_cells
 
 
 class BattlefieldTests(TestCase):
@@ -37,3 +37,23 @@ class BattlefieldTests(TestCase):
         self.assertTrue(opposing_spawns({(0, 0), (1, 0)}, {(3, 2), (2, 2)}, 4, 3))
         self.assertFalse(opposing_spawns({(0, 0)}, {(3, 0)}, 4, 3))
         self.assertFalse(opposing_spawns({(1, 1)}, {(1, 1)}, 3, 3))
+
+    def test_terrain_iteration_preserves_resolved_tile_names_and_order(self):
+        tiles = [["grass", "wall"], ["road", "water"]]
+        self.assertEqual(list(terrain_cells(tiles)), [
+            (0, 0, "grass"), (1, 0, "wall"), (0, 1, "road"), (1, 1, "water"),
+        ])
+
+    def test_explicit_terrain_does_not_infer_blocking_from_declared_links(self):
+        blocked = explicit_blocked_cells(["brtxyk", "gReABC"], 6, 2)
+        self.assertEqual(blocked, {(x, 0) for x in range(6)})
+        obj = dict(position=dict(column=1, row=1), role="obstacle", blockedCells=[[1, 1]])
+        self.assertIs(placement_issue(obj, {(1, 1)}, blocked, blocks_movement=True), PlacementIssue.NOT_BLOCKED)
+        self.assertEqual(explicit_blocked_cells(["gg"], 2, 1), set())
+
+    def test_explicit_terrain_rejects_invalid_codes_and_shape(self):
+        for terrain in (None, [], ["gg"], [["g"]], ["w"], ["h"], ["q"], ["?"]):
+            with self.subTest(terrain=terrain), self.assertRaises(ValueError):
+                explicit_blocked_cells(terrain, 1, 1)
+        with self.assertRaises(ValueError):
+            explicit_blocked_cells(["g"], True, 1)

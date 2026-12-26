@@ -117,3 +117,9 @@ Python 1.10부터 소비자 저장소 루트에서 실행 환경의 `python -m s
 `battlefield.placement_issue(obj, footprint, blocked, blocks_movement=...)`는 한 오브젝트의 배치 오류를 `PlacementIssue`로 반환하며 정상이면 `None`을 반환한다. 점유 영역과 차단 영역은 (열, 행) 쌍의 집합이다. 역할을 생략하면 통행 장식으로 본다. 통행 장식은 차단 칸을 소유하거나 덮을 수 없다. 장애물의 `blockedCells`는 원점을 포함하고 중복 없이 실제 점유 영역과 차단 영역 양쪽에 속해야 한다. 직사각형 전체를 차단할 필요는 없다.
 
 호출자는 등록 정보와 좌표 범위를 검사하고 차단 칸의 소유권이 배치 사이에서 중복되거나 누락되지 않았는지 확인한다. `battlefield.opposing_spawns(allies, enemies, columns, rows)`는 두 진영의 좌표 집합이 겹치지 않고 180도 회전 대칭인지 판정한다. 후보 수, 중복 및 지형 통행 조건은 호출자가 검사한다.
+
+## Python 1.18의 전투필드 지형 읽기
+
+`battlefield.explicit_blocked_cells(terrain, columns, rows)`는 명시적 장애물 전투필드의 문자열 행에서 차단 칸을 (열, 행) 집합으로 반환한다. 이 형식의 차단 코드는 `b r t x y k`다. 잘못된 크기, 행 길이, 물 또는 미등록 코드는 `ValueError`로 거부한다. 빈 집합은 지형에 차단 칸이 없다는 뜻이다. 장애물에 적힌 좌표와 별도로 계산해야 통행 칸에 연결된 장애물과 표시가 누락된 차단 칸을 찾을 수 있다.
+
+`battlefield.terrain_cells(rows)`는 각 행을 왼쪽부터 읽어 (열, 행, 타일)을 반환한다. 실제 전투는 교량을 반영한 타일 행을 순회하고 서버의 이동 비용으로 통행을 판정한다. 야외 지도와 이전 전투의 지형 코드를 명시적 장애물 형식으로 재해석하지 않는다.
