@@ -2,7 +2,9 @@
 
 from unittest import TestCase
 
-from slime_engine.battlefield import PlacementIssue, explicit_blocked_cells, opposing_spawns, placement_issue, terrain_cells
+from slime_engine.battlefield import (
+    PlacementIssue, explicit_blocked_cells, explicit_grid, opposing_spawns, placement_issue, terrain_cells, validate_spawns,
+)
 
 
 class BattlefieldTests(TestCase):
@@ -57,3 +59,42 @@ class BattlefieldTests(TestCase):
                 explicit_blocked_cells(terrain, 1, 1)
         with self.assertRaises(ValueError):
             explicit_blocked_cells(["g"], True, 1)
+
+
+class ExplicitFieldTests(TestCase):
+    def setUp(self):
+        self.field = dict(
+            columns=4, rows=3, terrain=["ggbg", "gggg", "gggg"], obstacleLayout="explicit",
+            allySpawns=[[0, 0], [1, 0], [0, 1], [1, 1]],
+            enemySpawns=[[3, 2], [2, 2], [3, 1], [2, 1]],
+        )
+
+    def test_layout_checks_follow_dimensions_and_precede_codes(self):
+        self.assertEqual(explicit_grid(self.field), (4, 3, {(2, 0)}))
+        with self.assertRaisesRegex(ValueError, "크기 불일치"):
+            explicit_grid(dict(self.field, terrain=[], obstacleLayout="automatic"))
+        for change in (dict(bridges=[{}]), dict(obstacleLayout="automatic")):
+            with self.assertRaisesRegex(ValueError, "명시적 장애물"):
+                explicit_grid(dict(self.field, **change, terrain=["????"] * 3))
+
+    def test_validation_preserves_draw_order(self):
+        from copy import deepcopy
+
+        original = deepcopy(self.field)
+        validate_spawns(self.field, *explicit_grid(self.field))
+        self.assertEqual(self.field, original)
+
+    def test_invalid_candidates_fail_before_sampling(self):
+        allies = self.field["allySpawns"]
+        for change, message in (
+            (dict(enemySpawns=None), "enemySpawns"),
+            (dict(allySpawns=allies[:3]), "allySpawns"),
+            (dict(allySpawns=[[False, 0], *allies[1:]]), "allySpawns"),
+            (dict(allySpawns=[[4, 0], *allies[1:]]), "allySpawns"),
+            (dict(allySpawns=allies + allies), "중복"),
+            (dict(enemySpawns=allies), "대칭"),
+            (dict(terrain=["bggg", "gggg", "gggg"]), "차단 칸"),
+        ):
+            data = self.field | change
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, message):
+                validate_spawns(data, *explicit_grid(data))
