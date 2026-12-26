@@ -1,7 +1,7 @@
 from copy import deepcopy
 from unittest import TestCase
 
-from slime_engine.battle_routes import advance_unit, battle_routes, cost_at, forecast_route, occupied_cells
+from slime_engine.battle_routes import advance_unit, battle_routes, cost_at, forecast_route, occupied_cells, reachable_steps
 from slime_engine.routes import first_arrivals
 
 
@@ -9,6 +9,33 @@ class BattleRoutesTests(TestCase):
     def setUp(self):
         self.board = dict(columns=4, rows=2, elevations=[[0] * 4 for _ in range(2)])
         self.actor = dict(position=dict(column=0, row=0))
+
+    def test_long_route_requires_payable_steps_and_can_use_initial_surplus(self):
+        road = dict(baseCost=1, extraCost=0, extraChanceBasisPoints=0)
+        hill = dict(road, baseCost=4)
+        self.board.update(tiles=["aaba", "cccc"], apCosts=dict(a=road, b=hill, c=dict(road, baseCost=2)))
+
+        def path_to_end(current, future):
+            candidates = battle_routes(self.board, self.actor, set(), first_step_ap=current, future_step_ap=future)
+            return next(path for _, cell, path in candidates if cell == dict(column=3, row=0))
+
+        self.assertNotIn((2, 0), path_to_end(4, 3))
+        self.assertIn((2, 0), path_to_end(5, 3))
+        self.assertIn((2, 0), path_to_end(1, 4))
+        road.update(extraCost=1, extraChanceBasisPoints=10000)
+        self.assertNotIn((2, 0), path_to_end(5, 3))
+        self.assertEqual(len(list(battle_routes(self.board, self.actor, set(), first_step_ap=0, future_step_ap=4))), 1)
+        with self.assertRaises(ValueError):
+            list(battle_routes(self.board, self.actor, set(), future_step_ap=2))
+
+    def test_reachable_steps_only_requires_base_before_entering_last_tile(self):
+        road = dict(baseCost=1, extraCost=2, extraChanceBasisPoints=10000)
+        self.board.update(tiles=["aaba", "aaaa"], apCosts=dict(a=road, b=dict(road, baseCost=2)))
+        path = ((1, 0), (2, 0))
+        self.assertEqual(reachable_steps(self.board, path, 4), 1)
+        self.assertEqual(reachable_steps(self.board, path, 5), 2)
+        road.update(extraChanceBasisPoints=9999)
+        self.assertEqual(reachable_steps(self.board, path, 3), 2)
 
     def test_footprint_blocks_both_walk_and_push_before_cost_lookup(self):
         self.actor.update(sizeClass="large")

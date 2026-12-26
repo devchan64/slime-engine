@@ -64,13 +64,29 @@ def forecast_route(board: dict, path: Path) -> CostForecast:
     return forecast_path(_tile_rule(board, cell) for cell in path)
 
 
+def reachable_steps(board: dict, path: Path, balance: int) -> int:
+    """추첨 없이 가장 멀리 갈 수 있는 걸음 수를 구한다. 마지막 칸의 추가 비용은 빚이 될 수 있다."""
+    for index, cell in enumerate(path):
+        rule = _tile_rule(board, cell)
+        if balance < rule[BASE_COST]:
+            return index
+        balance -= forecast_step(rule).minimum
+    return len(path)
+
+
 def battle_routes(
     board: dict, actor: dict, blocked: Set[Cell], *, limit: int | None = None, conservative: bool = False,
-    base_ap_budget: int | None = None, first_step_ap: int | None = None,
+    base_ap_budget: int | None = None, first_step_ap: int | None = None, future_step_ap: int | None = None,
 ) -> Iterator[tuple[int, dict, Path]]:
     """걸음 수를 제한하고 비용순으로 탐색한다. 비용표가 없는 과거 전투는 한 칸당 1 AP다."""
     if limit is not None and base_ap_budget is not None:
         raise ValueError("걸음 수와 기본 AP 예산 중 하나만 지정하세요.")
+
+    if future_step_ap is not None:
+        if type(future_step_ap) is not int or future_step_ap < 0 or type(first_step_ap) is not int:
+            raise ValueError("장기 탐색에는 현재 AP와 0 이상의 정수인 이후 진입 한도가 필요합니다.")
+        if limit is not None or base_ap_budget is not None:
+            raise ValueError("장기 탐색과 단일 이동 한도는 함께 지정할 수 없습니다.")
 
     def required_ap(destination: dict) -> int:
         if AP_COSTS not in board:
@@ -87,7 +103,16 @@ def battle_routes(
         forecast = forecast_step(cost_at(board, destination))
         return forecast.maximum * BASIS_POINTS if conservative else forecast.weighted
 
-    if base_ap_budget is None:
+    def advance_spent(spent: int, destination: dict) -> int | None:
+        # 이후 턴에 다시 확보할 수 있는 금액보다 비싼 칸은 초기 잔액으로만 통과할 수 있다.
+        if required_ap(destination) > max(first_step_ap - spent, future_step_ap):
+            return None
+        minimum = forecast_step(cost_at(board, destination)).minimum if AP_COSTS in board else BATTLE_STEP_AP
+        return min(first_step_ap, spent + minimum)
+
+    if future_step_ap is not None:
+        yield from weighted_routes(actor[POSITION], step_cost, advance_spent=advance_spent)
+    elif base_ap_budget is None:
         yield from weighted_routes(actor[POSITION], step_cost, limit=limit)
     else:
         yield from weighted_routes(actor[POSITION], step_cost, limit=base_ap_budget, budget_cost=required_ap)

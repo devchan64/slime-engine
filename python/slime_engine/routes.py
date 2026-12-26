@@ -64,13 +64,17 @@ def make_route_finder(start, surface, *, max_steps=None, can_step=None):
     return route_to
 
 
-def weighted_routes(start: dict, step_cost, *, limit=None, budget_cost=None):
+def weighted_routes(start: dict, step_cost, *, limit=None, budget_cost=None, advance_spent=None):
     """누적 비용·걸음 수·행·열·경로 순으로 후보를 반환한다.
 
     step_cost는 통행 불가면 None, 가능하면 음수가 아닌 정수 비용을 준다.
     호출자가 유한한 맵 경계를 검사한다. 더 짧은 경로는 비싸더라도 남은
     예산이 다르므로 다시 방문한다. 출발 칸은 빈 경로로 한 번 반환한다.
+    advance_spent(사용량, 목적지)는 새 누적 사용량 또는 진입 불가 시 None을 준다.
+    사용량이 더 작은 경로가 이후에도 불리해지지 않는 단조 규칙만 허용한다.
     """
+    if advance_spent is not None and budget_cost is not None:
+        raise ValueError("예산 계산 방식은 하나만 지정하세요.")
     x, y = point(start)
     # budget_cost를 주면 걸음 수 대신 별도 예산을 쓰되 동점 순서는 유지한다.
     queue = [(0, 0, y, x, (), 0)]
@@ -90,7 +94,12 @@ def weighted_routes(start: dict, step_cost, *, limit=None, budget_cost=None):
             cost = step_cost(position, destination)
             if cost is None:
                 continue
-            next_spent = spent + (budget_cost(destination) if budget_cost else 1)
+            if advance_spent is not None:
+                next_spent = advance_spent(spent, destination)
+                if next_spent is None:
+                    continue
+            else:
+                next_spent = spent + (budget_cost(destination) if budget_cost else 1)
             if limit is None or next_spent <= limit:
                 heappush(queue, (total + cost, steps + 1, row, col, path + ((col, row),), next_spent))
 
