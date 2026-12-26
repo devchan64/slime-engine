@@ -74,11 +74,9 @@ def reachable_steps(board: dict, path: Path, balance: int) -> int:
     return len(path)
 
 
-def battle_routes(
-    board: dict, actor: dict, blocked: Set[Cell], *, limit: int | None = None, conservative: bool = False,
-    base_ap_budget: int | None = None, first_step_ap: int | None = None, future_step_ap: int | None = None,
-) -> Iterator[tuple[int, dict, Path]]:
-    """걸음 수를 제한하고 비용순으로 탐색한다. 비용표가 없는 과거 전투는 한 칸당 1 AP다."""
+def _validate_route_limits(
+    *, limit: int | None, base_ap_budget: int | None, first_step_ap: int | None, future_step_ap: int | None,
+) -> None:
     if limit is not None and base_ap_budget is not None:
         raise ValueError("걸음 수와 기본 AP 예산 중 하나만 지정하세요.")
 
@@ -88,7 +86,22 @@ def battle_routes(
         if limit is not None or base_ap_budget is not None:
             raise ValueError("장기 탐색과 단일 이동 한도는 함께 지정할 수 없습니다.")
 
-    def required_ap(destination: dict) -> int:
+
+def battle_routes(
+    board: dict, actor: dict, blocked: Set[Cell], *, limit: int | None = None, conservative: bool = False,
+    base_ap_budget: int | None = None, first_step_ap: int | None = None, future_step_ap: int | None = None,
+) -> Iterator[tuple[int, dict, Path]]:
+    """첫 순회에서 한도를 검증하고 출발 칸부터 비용순으로 반환한다.
+
+    걸음 수, 기본 AP 합계, 여러 턴의 진입 한도 중 하나를 사용한다.
+    첫걸음 한도는 단독으로도 적용된다. 비용표가 없는 전투는 한 칸당 1 AP다.
+    """
+    _validate_route_limits(
+        limit=limit, base_ap_budget=base_ap_budget, first_step_ap=first_step_ap, future_step_ap=future_step_ap,
+    )
+
+    def required_entry_ap(destination: dict) -> int:
+        """진입 가능 여부는 추가 비용 추첨 전의 기본 AP로 판단한다."""
         if AP_COSTS not in board:
             return BATTLE_STEP_AP
         return cost_at(board, destination)[BASE_COST]
@@ -96,23 +109,28 @@ def battle_routes(
     def step_cost(origin: dict, destination: dict) -> int | None:
         if not permits_unit_step(board, actor, origin, destination, blocked):
             return None
-        if first_step_ap is not None and point(origin) == point(actor[POSITION]) and required_ap(destination) > first_step_ap:
-            return None
+        if first_step_ap is not None and point(origin) == point(actor[POSITION]):
+            if required_entry_ap(destination) > first_step_ap:
+                return None
         if AP_COSTS not in board:
             return BATTLE_STEP_AP * BASIS_POINTS
         forecast = forecast_step(cost_at(board, destination))
         return forecast.maximum * BASIS_POINTS if conservative else forecast.weighted
 
+    if base_ap_budget is not None:
+        yield from weighted_routes(
+            actor[POSITION], step_cost, limit=base_ap_budget, budget_cost=required_entry_ap,
+        )
+        return
+    if future_step_ap is None:
+        yield from weighted_routes(actor[POSITION], step_cost, limit=limit)
+        return
+
     def advance_spent(spent: int, destination: dict) -> int | None:
         # 이후 턴에 다시 확보할 수 있는 금액보다 비싼 칸은 초기 잔액으로만 통과할 수 있다.
-        if required_ap(destination) > max(first_step_ap - spent, future_step_ap):
+        if required_entry_ap(destination) > max(first_step_ap - spent, future_step_ap):
             return None
         minimum = forecast_step(cost_at(board, destination)).minimum if AP_COSTS in board else BATTLE_STEP_AP
         return min(first_step_ap, spent + minimum)
 
-    if future_step_ap is not None:
-        yield from weighted_routes(actor[POSITION], step_cost, advance_spent=advance_spent)
-    elif base_ap_budget is None:
-        yield from weighted_routes(actor[POSITION], step_cost, limit=limit)
-    else:
-        yield from weighted_routes(actor[POSITION], step_cost, limit=base_ap_budget, budget_cost=required_ap)
+    yield from weighted_routes(actor[POSITION], step_cost, advance_spent=advance_spent)

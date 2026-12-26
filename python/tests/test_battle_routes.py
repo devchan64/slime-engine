@@ -72,3 +72,29 @@ class BattleRoutesTests(TestCase):
         self.assertEqual(cost_at(self.board, dict(column=1, row=0)), risky)
         self.assertEqual(arrival(True), (40000, ((0, 1), (1, 1), (2, 1), (2, 0))))
         self.assertEqual(self.board, original)
+
+    def test_route_modes_reject_mixed_limits_before_first_yield(self):
+        for options in (
+            dict(limit=0, base_ap_budget=0),
+            dict(limit=0, first_step_ap=1, future_step_ap=0),
+            dict(base_ap_budget=0, first_step_ap=1, future_step_ap=0),
+            dict(first_step_ap=True, future_step_ap=1),
+            dict(first_step_ap=1, future_step_ap=-1),
+        ):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                next(battle_routes(self.board, self.actor, set(), **options))
+
+    def test_step_limit_and_base_budget_treat_expensive_tile_differently(self):
+        self.board.update(tiles=["aaaa", "aaaa"], apCosts=dict(a=dict(
+            baseCost=2, extraCost=0, extraChanceBasisPoints=0,
+        )))
+        original = deepcopy(self.board)
+        for options, count in (
+            (dict(limit=1), 3),
+            (dict(base_ap_budget=1), 1),
+            (dict(first_step_ap=1, future_step_ap=2), 1),
+            (dict(first_step_ap=2, future_step_ap=0), 3),
+        ):
+            with self.subTest(options=options):
+                self.assertEqual(len(list(battle_routes(self.board, self.actor, set(), **options))), count)
+        self.assertEqual(self.board, original)
