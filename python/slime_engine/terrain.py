@@ -1,5 +1,7 @@
 """격자와 교량의 이동 경계. 맵별 비용·점유·버전 선택은 호출자가 담당한다."""
 
+from collections.abc import Callable
+
 from .geometry import BLOCKED, COLUMN, COLUMNS, END, ROW, ROWS, START, grid_distance, point
 
 BRIDGES = "bridges"
@@ -55,18 +57,27 @@ def resolve_bridge_step(current_start_cell, current_end_cell, current_map_defini
     return True
 
 
+def grid_height(terrain: dict, pos: dict) -> int:
+    """교량 높이까지 반영한 고도표를 읽는다. 고도표가 없으면 KeyError를 유지한다."""
+    return terrain[ELEVATIONS][pos[ROW]][pos[COLUMN]]
+
+
 def surface_height(terrain: dict, pos: dict) -> int:
     bridge = find_bridge_surface(pos, terrain)
     if bridge:
         return bridge[ELEVATION]
-    return terrain[ELEVATIONS][pos[ROW]][pos[COLUMN]] if ELEVATIONS in terrain else 0
+    return grid_height(terrain, pos) if ELEVATIONS in terrain else 0
+
+
+def _within_one_level(first: int, second: int) -> bool:
+    return abs(first - second) <= 1
 
 
 def adjacent_height_step(start: dict, end: dict, heights: list) -> bool:
     """고도표에서 상하좌우 한 칸이고 높이 차가 한 단계 이내인지 판정한다."""
     return (
         grid_distance(start, end) == 1
-        and abs(heights[start[ROW]][start[COLUMN]] - heights[end[ROW]][end[COLUMN]]) <= 1
+        and _within_one_level(heights[start[ROW]][start[COLUMN]], heights[end[ROW]][end[COLUMN]])
     )
 
 
@@ -91,3 +102,20 @@ def connects_ramp(start: dict, end: dict, ramps: list[dict], *, coordinates_only
         endpoints = {point(start), point(end)}
         return any({point(edge[START]), point(edge[END])} == endpoints for edge in ramps)
     return any((edge[START], edge[END]) in ((start, end), (end, start)) for edge in ramps)
+
+
+def permits_elevation_change(
+    terrain: dict,
+    start: dict,
+    end: dict,
+    *,
+    height_at: Callable[[dict, dict], int],
+    use_ramps: bool,
+    coordinates_only: bool,
+) -> bool:
+    """경계와 인접성을 확인한 두 칸의 고도를 판정한다. 같은 높이에서는 경사로를 읽지 않는다."""
+    first = height_at(terrain, start)
+    second = height_at(terrain, end)
+    if not use_ramps:
+        return _within_one_level(first, second)
+    return first == second or connects_ramp(start, end, terrain.get(RAMPS, []), coordinates_only=coordinates_only)
