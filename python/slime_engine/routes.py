@@ -3,7 +3,7 @@
 from collections import deque
 from heapq import heappop, heappush
 
-from .geometry import BLOCKED, COLUMN, COLUMNS, ROW, ROWS, point
+from .geometry import BLOCKED, COLUMN, COLUMNS, ROW, ROWS, grid_distance, point
 
 NEIGHBORS = ((0, -1), (-1, 0), (1, 0), (0, 1))
 
@@ -100,3 +100,43 @@ def visible_region(origin: tuple[int, int], radius: int, neighbors, opaque) -> s
         if not frontier:
             break
     return visible
+
+
+def first_arrivals(routes):
+    """비용순 경로에서 출발점을 빼고 목적지별 첫 경로만 노출한다.
+
+    비싸지만 걸음 수가 적은 후속 후보는 다른 목적지 탐색에 필요하므로
+    weighted_routes 내부 탐색은 그대로 진행한다.
+    """
+    seen = set()
+    for total, destination, path in routes:
+        key = point(destination)
+        if path and key not in seen:
+            seen.add(key)
+            yield total, destination, path
+
+
+def path_cells(path: tuple[tuple[int, int], ...]) -> list[dict]:
+    """탐색용 좌표 쌍을 이동 순서대로 독립적인 셀 사본으로 바꾼다."""
+    return [dict(column=x, row=y) for x, y in path]
+
+
+def best_approach(routes, targets, ranges, *, position, priority):
+    """비용순 후보 중 대상과의 거리가 허용 구간에 드는 첫 접근 방법을 고른다.
+
+    같은 비용에서는 priority가 작은 대상을 우선하고 순위까지 같으면 탐색 순서를
+    유지한다. 이동이 필요 없으면 첫 칸만 None이고 접근할 수 없으면 결과가 None이다.
+    """
+    best = None
+    for total, origin, path in routes:
+        if best is not None and total > best[0]:
+            break
+        for target in targets:
+            steps = grid_distance(origin, position(target))
+            if not any(low <= steps <= high for low, high in ranges):
+                continue
+            rank = priority(target)
+            if best is None or rank < best[1]:
+                first = dict(column=path[0][0], row=path[0][1]) if path else None
+                best = total, rank, first, target
+    return best
