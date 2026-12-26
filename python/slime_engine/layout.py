@@ -113,3 +113,15 @@ def on_edge(board: dict, cell: dict, direction: str) -> bool:
         return False
     offset = x if direction in (NORTH, SOUTH) else y
     return (x, y) == edge_position(board, direction, offset)
+
+
+def adjacent_to_side(origin: dict, width: int, height: int, cell: dict, direction: str) -> bool:
+    """직사각형의 지정한 변 바로 바깥 한 칸만 허용한다. 모서리 대각선은 제외한다."""
+    if direction not in COMPASS or width <= 0 or height <= 0:
+        return False
+    left, top = point(origin)
+    x, y = point(cell)
+    dx, dy = FACING_VECTORS[COMPASS[direction]]
+    # 바깥 후보를 한 칸 안으로 옮기면 해당 변 위에 있어야 한다.
+    inward = dict(column=x - left - dx, row=y - top - dy)
+    return on_edge(dict(columns=width, rows=height), inward, direction)

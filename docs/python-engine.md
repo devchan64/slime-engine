@@ -45,6 +45,10 @@ Python 1.10부터 소비자 저장소 루트에서 실행 환경의 `python -m s
 
 `layout_regions`는 지역별 connections의 target과 direction을 읽는다. 동서 연결은 행을, 남북 연결은 열을 공유한다. 연결 순서로 그룹 대표를 정하고 같은 단계의 대표 이름을 정렬한다. 기준 지역은 서버가 선택한다. 누락된 연결 대상, 단절, 방향 충돌, 좌표 중복은 ValueError로 보고한다.
 
+`geometry.rotated_square_fits_cell(offset_x, offset_y, side, degrees)`는 한 칸을 1로 두고 왼쪽 위에서 잰 중심 좌표와 변 길이, 중심 회전각(도)을 받는다. 경계 접촉은 허용하고 삼각함수 계산값에 별도 오차 보정을 하지 않는다. 변 길이가 0 이하이거나 유한하지 않은 입력이 있으면 거짓이다.
+
+`layout.adjacent_to_side(origin, width, height, cell, direction)`는 왼쪽 위 셀과 정수 너비·높이로 정한 직사각형을 사용한다. 지정한 동서남북 변 바로 바깥에 붙은 셀만 참이다. 모서리 대각선, 미등록 방향, 양수가 아닌 크기는 거짓이다. 맵 경계와 통행 여부는 호출부에서 검사한다.
+
 `board_cells(columns, rows)`는 (0, 0)부터 보드를 행 우선으로 순회한다. 열이나 행이 0 이하면 빈 순회가 된다.
 `center_row_edge(origin, width, height)`는 왼쪽 위 원점을 고정하고 중앙 열에서 위아래 절반이 만나는 두 셀을 위쪽부터 좌표 쌍으로 반환한다. 양의 홀수 너비와 양의 짝수 높이가 아니면 `ValueError`를 낸다. 경계 밖 좌표도 보존하며 통행 차단 여부는 호출부가 정한다.
 

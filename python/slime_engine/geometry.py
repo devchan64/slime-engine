@@ -1,4 +1,6 @@
-"""정수 열·행 좌표. 왼쪽 위가 원점이고 오른쪽과 아래가 양의 방향이다."""
+"""왼쪽 위를 원점으로 하는 격자와 셀 내부 좌표. 오른쪽과 아래가 양의 방향이다."""
+
+from math import cos, isfinite, radians, sin
 
 COLUMN = "column"
 ROW = "row"
@@ -79,3 +81,13 @@ def cells_in_range(origin: dict, board: dict, minimum: int, maximum: int) -> lis
         for col in range(max(0, x - maximum), min(board[COLUMNS], x + maximum + 1))
         if minimum <= distance((x, y), (col, row)) <= maximum
     ]
+
+
+def rotated_square_fits_cell(offset_x: float, offset_y: float, side: float, degrees: float) -> bool:
+    """한 변이 1인 셀 안에서 중심 기준으로 회전한 정사각형이 경계에 닿는 것까지 허용한다."""
+    if side <= 0 or not all(isfinite(value) for value in (offset_x, offset_y, side, degrees)):
+        return False
+    angle = radians(degrees)
+    half_extent = side * (abs(sin(angle)) + abs(cos(angle))) / 2
+    nearest_edge = min(offset_x, offset_y, 1 - offset_x, 1 - offset_y)
+    return nearest_edge >= half_extent
