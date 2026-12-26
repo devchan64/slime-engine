@@ -57,3 +57,19 @@ class LayoutTests(TestCase):
         self.assertEqual(dominant_facing(2, -2, prefer_columns=True), "column_positive")
         self.assertEqual(dominant_facing(2, -2, prefer_columns=False), "row_negative")
         self.assertIsNone(dominant_facing(0, 0, prefer_columns=False))
+
+    def test_rectangular_edges_and_unknown_directions(self):
+        from slime_engine.layout import OPPOSITE_DIRECTION, edge_position, on_edge
+
+        board = dict(columns=6, rows=3)
+        expected = dict(west=(0, 1), east=(5, 1), north=(3, 0), south=(3, 2))
+        for direction, (x, y) in expected.items():
+            self.assertEqual(edge_position(board, direction, "center"), (x, y))
+            cell = dict(column=x, row=y)
+            self.assertTrue(on_edge(board, cell, direction))
+            self.assertFalse(on_edge(board, cell, OPPOSITE_DIRECTION[direction]))
+        self.assertEqual(edge_position(board, "east", 3), (5, 3))
+        self.assertFalse(on_edge(board, dict(column=5, row=3), "east"))
+        self.assertFalse(on_edge(board, dict(column=5, row=1), "other"))
+        with self.assertRaises(KeyError):
+            edge_position(board, "other", 0)

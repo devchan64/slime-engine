@@ -1,7 +1,7 @@
 """연결 방향을 보존해 각 지역을 겹치지 않는 정수 격자에 배치한다."""
 
 from .facing import DOWN, FACING_VECTORS, LEFT, RIGHT, UP
-from .geometry import point
+from .geometry import COLUMNS, ROWS, point
 
 CONNECTIONS = "connections"
 TARGET = "target"
@@ -10,6 +10,8 @@ WEST, EAST = "west", "east"
 NORTH, SOUTH = "north", "south"
 AXES = ((WEST, EAST), (NORTH, SOUTH))
 COMPASS = {WEST: LEFT, EAST: RIGHT, NORTH: UP, SOUTH: DOWN}
+OPPOSITE_DIRECTION = {WEST: EAST, EAST: WEST, NORTH: SOUTH, SOUTH: NORTH}
+CENTER = "center"
 
 
 def matches_direction(origin: dict, target: dict, direction: str) -> bool:
@@ -88,3 +90,26 @@ def layout_regions(regions: dict, origin: str) -> dict[str, tuple[int, int]]:
     if len(set(positions.values())) != len(positions):
         raise ValueError("월드맵의 서로 다른 맵 배치가 겹칩니다.")
     return positions
+
+
+def edge_position(board: dict, direction: str, offset: int | str) -> tuple[int, int]:
+    """변의 시작점에서 잰 좌표를 반환한다. 중앙은 짝수 길이에서 큰 쪽이며 명시한 값은 보정하지 않는다."""
+    width, height = board[COLUMNS], board[ROWS]
+    if offset == CENTER:
+        offset = (width if direction in (NORTH, SOUTH) else height) // 2
+    return {
+        WEST: (0, offset),
+        EAST: (width - 1, offset),
+        NORTH: (offset, 0),
+        SOUTH: (offset, height - 1),
+    }[direction]
+
+
+def on_edge(board: dict, cell: dict, direction: str) -> bool:
+    """모서리는 양쪽 변에 속한다. 범위를 벗어난 좌표나 모르는 방향은 거부한다."""
+    x, y = point(cell)
+    width, height = board[COLUMNS], board[ROWS]
+    if not (0 <= x < width and 0 <= y < height) or direction not in COMPASS:
+        return False
+    offset = x if direction in (NORTH, SOUTH) else y
+    return (x, y) == edge_position(board, direction, offset)

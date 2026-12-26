@@ -59,3 +59,7 @@ Python 3.10 이상과 venv가 필요하다. 빌드 도구를 준비한 뒤에는
 ## Python 1.6의 방향 판정
 
 `dominant_facing`은 열·행 변화량을 받아 더 많이 이동한 축의 방향을 반환한다. 두 값의 절댓값이 같으면 prefer_columns로 우선 축을 정한다. 정지 시 None을 반환하며 `facing_toward`는 이전 방향을 유지한다. `matches_direction`은 월드맵 연결이 지정한 동서남북 방향과 일치하는지 확인한다. 대각선과 같은 좌표는 허용하지 않으며 알 수 없는 방향은 KeyError로 거부한다.
+
+## Python 1.7의 지도 경계
+
+`edge_position`은 동서 경계의 행 또는 남북 경계의 열을 받아 좌표 쌍으로 변환한다. center는 해당 길이를 2로 나눈 몫이다. 범위 밖 입력은 자동으로 보정하지 않고 `on_edge`로 별도 검증한다. 모르는 방향은 좌표 생성에서는 KeyError, 경계 검사에서는 False다. 서로 반대인 방향 쌍은 `OPPOSITE_DIRECTION`으로 조회한다.
