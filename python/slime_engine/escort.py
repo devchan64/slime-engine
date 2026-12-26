@@ -1,12 +1,16 @@
 """호위 시 위협을 평가하고 보호 또는 저지에 필요한 첫 이동 칸을 선택한다."""
 
 from collections.abc import Callable, Iterable, Iterator, Sequence
+from fractions import Fraction
+from typing import NamedTuple
 
 from .battle_routes import Path
 from .billboard import POSITION
+from .combat import Risk, damage_risk
 from .costs import BASIS_POINTS
 from .geometry import COLUMN, ROW, grid_distance, within_range
-from .targeting import guard_adjacent
+from .health import battle_health
+from .targeting import PROTECTED_BY_ID, UNIT_ID, guard_adjacent
 
 AttackRange = tuple[int, int, dict | None]
 Forecast = tuple[dict, Sequence[AttackRange]]
@@ -85,3 +89,57 @@ def interception_step(
         if best_rank is None or rank < best_rank:
             best_rank, best_step = rank, step
     return best_step
+
+
+class DamageCaps(NamedTuple):
+    direct: int
+    intercepted: int = 0
+
+
+class GuardRisks(NamedTuple):
+    direct: Risk
+    protecting: Risk
+
+
+def guard_risks(
+    attacks: Iterable[DamageCaps], hp_hundredths: int, randomized: bool,
+) -> GuardRisks:
+    """적마다 한 번의 공격을 가정해 호위자의 보호 전후 기대 피해와 전투 불능 확률을 구한다.
+
+    한 적이 직접 공격과 보호 대상 공격을 모두 할 수 있으면 큰 상한 하나만 사용한다.
+    상한은 정수 피해이며 0은 공격 불가다. 체력은 0.01 HP 단위다.
+    """
+    direct_caps = []
+    protecting_caps = []
+    for attack in attacks:
+        if attack.direct:
+            direct_caps.append(attack.direct)
+        maximum = max(attack.direct, attack.intercepted)
+        if maximum:
+            protecting_caps.append(maximum)
+
+    hp = battle_health(hp_hundredths).displayed
+    direct = damage_risk(direct_caps, hp, randomized)
+    if direct_caps == protecting_caps:
+        return GuardRisks(direct, direct)
+    return GuardRisks(direct, damage_risk(protecting_caps, hp, randomized))
+
+
+class ThreatenedAlly(NamedTuple):
+    unit: dict
+    health_ratio: Fraction
+    threats: int
+
+
+def threatened_allies(
+    allies: Iterable[dict], *, threats: Callable[[dict], int], health_ratio: Callable[[dict], Fraction],
+) -> list[ThreatenedAlly]:
+    """이미 보호받는 아군과 위협이 없는 아군을 제외하고 체력 비율, 위협 수, ID 순으로 정렬한다."""
+    candidates = []
+    for ally in allies:
+        if ally.get(PROTECTED_BY_ID):
+            continue
+        count = threats(ally[POSITION])
+        if count:
+            candidates.append(ThreatenedAlly(ally, health_ratio(ally), count))
+    return sorted(candidates, key=lambda entry: (entry.health_ratio, -entry.threats, entry.unit[UNIT_ID]))

@@ -1,5 +1,7 @@
+from fractions import Fraction
 from unittest import TestCase
 
+from slime_engine.escort import DamageCaps, guard_risks, threatened_allies
 from slime_engine.escort import attacks_in_range, guard_step, interception_step, threat_count
 
 
@@ -48,3 +50,34 @@ class EscortTests(TestCase):
         self.assertIsNone(choose([far], cell(2), movement=2))
         self.assertIsNone(choose([far], cell(3)))
         self.assertIsNone(choose([far], cell(0)))
+
+
+class GuardRiskTests(TestCase):
+    def test_compare_each_enemy_before_summing(self):
+        attacks = [DamageCaps(8, 3), DamageCaps(2, 6), DamageCaps(0, 4), DamageCaps(0)]
+        risks = guard_risks(iter(attacks), 1001, False)
+        self.assertEqual(risks.direct, (10, 0))
+        self.assertEqual(risks.protecting, (18, 1))
+
+    def test_zero_caps_do_not_add_random_hits(self):
+        risks = guard_risks([DamageCaps(0), DamageCaps(0, 4)], 201, True)
+        self.assertEqual(risks.direct, (0, 0))
+        self.assertEqual(risks.protecting, (Fraction(5, 2), Fraction(1, 2)))
+        self.assertEqual(guard_risks([], 100, True), ((0, 0), (0, 0)))
+
+    def test_allies_are_ranked_once_by_health_threats_and_id(self):
+        allies = [dict(unit(x), id=name) for x, name in enumerate("cdbaz")]
+        allies.append(dict(id="protected", protectedById="guard"))
+        inspected = []
+
+        def threats(position):
+            inspected.append(position)
+            return [1, 1, 2, 2, 0][position["column"]]
+
+        def ratio(ally):
+            return Fraction(1, 4) if ally["id"] == "c" else Fraction(1, 2)
+
+        result = threatened_allies(allies, threats=threats, health_ratio=ratio)
+        self.assertEqual([entry.unit["id"] for entry in result], list("cabd"))
+        self.assertEqual([entry.threats for entry in result], [1, 2, 2, 1])
+        self.assertEqual(inspected, [cell(x) for x in range(5)])
