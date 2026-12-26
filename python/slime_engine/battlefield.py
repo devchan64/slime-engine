@@ -1,6 +1,6 @@
 """전투 격자의 명시적 장애물 점유와 양 진영의 시작 위치를 대조한다."""
 
-from collections.abc import Iterable, Iterator, Set
+from collections.abc import Iterable, Iterator, Mapping, Set
 from enum import Enum, auto
 from types import MappingProxyType
 
@@ -55,13 +55,13 @@ def terrain_cells(rows: Iterable[Iterable[str]]) -> Iterator[tuple[int, int, str
             yield x, y, tile
 
 
-def movement_surface(data: dict) -> dict:
+def movement_surface(data: dict, *, codes: Mapping[str, str] = MOVEMENT_TILES) -> dict:
     """저장 전투용 타일·고도 사본을 만든다. 과거 교량의 양 끝은 원래 지형을 유지한다."""
     terrain = data[TERRAIN]
     rows = data.get(ROWS, len(terrain))
     columns = data.get(COLUMNS, len(terrain[0]) if terrain else 0)
     _validate_dimensions(terrain, columns, rows)
-    tiles = [[MOVEMENT_TILES[code] for code in line] for line in terrain]
+    tiles = [[codes[code] for code in line] for line in terrain]
     heights = elevation_grid(data, columns, rows)
     bridges = []
     for bridge in data.get(BRIDGES, []):

@@ -58,3 +58,45 @@ class TerrainCostsTests(TestCase):
         first["apCosts"]["road"]["baseCost"] = 9
         self.assertEqual(second["apCosts"]["road"]["baseCost"], 1)
         self.assertEqual(costs.ap["road"]["baseCost"], 1)
+
+
+class TerrainPolicyTests(TestCase):
+    def test_policy_can_override_legacy_blocking_and_palette(self):
+        rule = dict(baseCost=1, extraCost=0, extraChanceBasisPoints=0)
+        source = dict(version=1, rollTarget="destination_tile", rows=[
+            dict(tileId="water", walkable=True, fp=rule, ap=rule),
+        ])
+        codes = {"Q": "water"}
+        with self.assertRaises(ValueError):
+            read_terrain_costs(source, battle_tiles=codes.values())
+        costs = read_terrain_costs(source, battle_tiles=codes.values(), blocked_tiles=set())
+        self.assertEqual(costs.blocked_tiles, set())
+        raw = dict(terrain=["Q"])
+        self.assertEqual(battle_cost_surface(raw, 1, costs.ap, codes=codes)["blocked"], [])
+        source["rows"][0].update(walkable=False, fp=None, ap=None)
+        costs = read_terrain_costs(source, battle_tiles=codes.values(), blocked_tiles=None)
+        self.assertEqual(costs.blocked_tiles, {"water"})
+        self.assertEqual(battle_cost_surface(raw, 1, costs.ap, codes=codes)["blocked"], [dict(column=0, row=0)])
+        with self.assertRaises(ValueError):
+            read_terrain_costs(source, battle_tiles=codes.values(), blocked_tiles=set())
+
+    def test_ledger_policy_rejects_invalid_flags_and_costs(self):
+        for flag, cost in [(0, None), (None, None), (False, {}), (True, None)]:
+            source = dict(version=1, rollTarget="destination_tile", rows=[
+                dict(tileId="tile", walkable=flag, fp=cost, ap=cost),
+            ])
+            with self.assertRaises(ValueError):
+                read_terrain_costs(source, blocked_tiles=None, battle_tiles=())
+
+    def test_deck_clears_only_ground_and_keeps_the_edge(self):
+        from slime_engine.terrain import field_blocked_cells, permits_field_step
+
+        start, end = dict(column=0, row=0), dict(column=2, row=0)
+        terrain = dict(columns=3, rows=1, blocked=[[1, 0]], bridges=[dict(start=start, end=end, elevation=0)])
+        args = terrain, ["gQg"], {"g": "grass", "Q": "river"}
+        self.assertEqual(field_blocked_cells(*args, blocked_tiles={"river"}), set())
+        self.assertEqual(field_blocked_cells(*args, blocked_tiles={"river"}, occupied={(1, 0)}), {(1, 0)})
+        edge = frozenset({(0, 0), (1, 0)})
+        self.assertFalse(permits_field_step(terrain, start, dict(column=1, row=0),
+                                            walkable={(1, 0)}, blocked_edges={edge}))
+        self.assertEqual(terrain["blocked"], [[1, 0]])

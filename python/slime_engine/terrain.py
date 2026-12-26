@@ -1,7 +1,7 @@
 """격자와 교량의 이동 경계. 맵별 비용·점유·버전 선택은 호출자가 담당한다."""
 
 from collections import deque
-from collections.abc import Callable, Iterator, Mapping, Sequence, Set
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence, Set
 
 from .facing import FACING_VECTORS
 from .geometry import bounded_neighbors, BLOCKED, COLUMN, COLUMNS, END, ROW, ROWS, START, distance, grid_distance, point
@@ -124,11 +124,23 @@ def bridge_deck_positions(bridge: dict) -> Iterator[tuple[int, int]]:
         yield point(cell)
 
 
+def resolve_field_obstacles(
+    ground: Iterable[tuple[int, int]], deck: Iterable[tuple[int, int]], *,
+    occupied: Iterable[tuple[int, int]] = (),
+) -> set[tuple[int, int]]:
+    """교량 상판은 지면 차단만 해제한다. 배치물 점유는 마지막에 더하고 간선은 이동 시 검사한다."""
+    blocked = set(ground)
+    blocked.difference_update(deck)
+    blocked.update(occupied)
+    return blocked
+
+
 def field_blocked_cells(
     terrain: dict, tile_rows: Sequence[str], codes: Mapping[str, str], *,
     blocked_tiles: Set[str] = FIELD_BLOCKED_TILES,
+    occupied: Iterable[tuple[int, int]] = (),
 ) -> set[tuple[int, int]]:
-    """지면 차단을 합친 뒤 교량 상판만 연다. 장식과 건물 점유는 호출자가 마지막에 더한다."""
+    """지면 차단을 합친 뒤 교량 상판만 연다. 장식과 건물 점유는 상판에도 남긴다."""
     if len(tile_rows) != terrain[ROWS] or any(len(row) != terrain[COLUMNS] for row in tile_rows):
         raise ValueError("필드와 지형 크기 불일치")
     blocked = {tuple(cell) for cell in terrain[BLOCKED]}
@@ -136,9 +148,8 @@ def field_blocked_cells(
         for x, code in enumerate(row):
             if codes[code] in blocked_tiles:
                 blocked.add((x, y))
-    for bridge in terrain.get(BRIDGES, []):
-        blocked.difference_update(bridge_deck_positions(bridge))
-    return blocked
+    deck = (cell for bridge in terrain.get(BRIDGES, []) for cell in bridge_deck_positions(bridge))
+    return resolve_field_obstacles(blocked, deck, occupied=occupied)
 
 
 def find_bridge_surface(current_cell_position: dict, current_map_definition: dict):

@@ -1,6 +1,6 @@
 """같은 지형 원장에서 야외 FP와 전투 AP 비용을 읽고 목적지 타일을 해석한다."""
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence, Set
 from copy import deepcopy
 from typing import NamedTuple
 
@@ -24,6 +24,11 @@ class TerrainCosts(NamedTuple):
     fp: dict[str, dict | None]
     ap: dict[str, dict | None]
 
+    @property
+    def blocked_tiles(self) -> frozenset[str]:
+        """통행과 비용 검사를 모두 통과한 행에서 지면 차단 목록을 만든다."""
+        return frozenset(tile for tile, rule in self.fp.items() if rule is None)
+
 
 def _read_rule(row: dict, resource: str) -> dict | None:
     tile = row[TILE_ID]
@@ -43,8 +48,13 @@ def _read_rule(row: dict, resource: str) -> dict | None:
     return deepcopy(rule)
 
 
-def read_terrain_costs(data: dict, *, field_tiles: Iterable[str] = ()) -> TerrainCosts:
-    """모든 전투 타일과 전달한 야외 타일을 확인한다. 실패하면 부분 비용표를 반환하지 않는다."""
+def read_terrain_costs(
+    data: dict, *, field_tiles: Iterable[str] = (),
+    battle_tiles: Iterable[str] = MOVEMENT_TILES.values(),
+    blocked_tiles: Set[str] | None = FIELD_BLOCKED_TILES,
+) -> TerrainCosts:
+    """차단 목록을 생략하면 기존 지형과 대조한다. None이면 원장의 통행 플래그를 기준으로 삼는다."""
+
     if data.get(ROLL_TARGET) != DESTINATION_TILE or type(data.get(VERSION)) is not int:
         raise ValueError("이동 비용 버전과 목적지 추첨 방식을 확인하세요.")
     if not isinstance(data.get(COST_ROWS), list):
@@ -56,12 +66,12 @@ def read_terrain_costs(data: dict, *, field_tiles: Iterable[str] = ()) -> Terrai
         tile = row[TILE_ID]
         if tile in fp:
             raise ValueError(f"이동 비용 타일 ID 중복: {tile}")
-        expected_walkable = tile not in FIELD_BLOCKED_TILES
-        if row.get(WALKABLE) is not expected_walkable:
+        walkable = row.get(WALKABLE)
+        if type(walkable) is not bool or (blocked_tiles is not None and walkable != (tile not in blocked_tiles)):
             raise ValueError(f"{tile}의 통행 설정이 지형과 다릅니다.")
         fp[tile] = _read_rule(row, FP)
         ap[tile] = _read_rule(row, AP)
-    missing = set(MOVEMENT_TILES.values()).union(field_tiles) - fp.keys()
+    missing = set(battle_tiles).union(field_tiles) - fp.keys()
     if missing:
         raise ValueError(f"이동 비용 누락: {sorted(missing)}")
     return TerrainCosts(data[VERSION], fp, ap)
@@ -75,9 +85,12 @@ def field_tile_at(terrain: dict, rows: Sequence[str], codes: Mapping[str, str], 
     return codes[rows[y][x]]
 
 
-def battle_cost_surface(raw: dict, version: int, rules: Mapping[str, dict | None]) -> dict:
+def battle_cost_surface(
+    raw: dict, version: int, rules: Mapping[str, dict | None], *,
+    codes: Mapping[str, str] = MOVEMENT_TILES,
+) -> dict:
     """상판을 반영한 전장에 사용한 비용만 복사한다. 다른 전투와 비용 사전을 공유하지 않는다."""
-    board = movement_surface(raw)
+    board = movement_surface(raw, codes=codes)
     blocked = []
     used = {}
     for x, y, tile in terrain_cells(board[TILES]):
