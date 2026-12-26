@@ -12,6 +12,45 @@ ELEVATIONS = "elevations"
 RAMPS = "ramps"
 
 
+class ElevationGridError(ValueError):
+    """고도표 크기나 셀 값이 잘못되어 이동 지형을 만들 수 없다."""
+
+
+def _validate_grid_size(columns: int, rows: int) -> None:
+    if type(columns) is not int or type(rows) is not int or columns <= 0 or rows <= 0:
+        raise ElevationGridError("지면 높이 격자와 맵 크기가 다릅니다.")
+
+
+def validate_elevation_shape(heights: object, columns: int, rows: int) -> None:
+    """교량처럼 일부 칸만 읽는 호출자도 행과 열의 범위를 먼저 확인한다."""
+    _validate_grid_size(columns, rows)
+    if (not isinstance(heights, list) or len(heights) != rows
+            or any(not isinstance(row, (list, str)) or len(row) != columns for row in heights)):
+        raise ElevationGridError("지면 높이 격자와 맵 크기가 다릅니다.")
+
+
+def elevation_value(value: object) -> int:
+    """정수와 정수 문자열만 읽는다. 불리언과 실수의 암묵적 정수 변환은 금지한다."""
+    if type(value) is int:
+        return value
+    if isinstance(value, str):
+        try:
+            return int(value)
+        except ValueError as error:
+            raise ElevationGridError("지면 높이는 정수여야 합니다.") from error
+    raise ElevationGridError("지면 높이는 정수여야 합니다.")
+
+
+def elevation_grid(data: dict, columns: int, rows: int) -> list[list[int]]:
+    """원본을 건드리지 않고 정수 행을 만든다. 고도표 키를 생략한 평지만 0으로 채운다."""
+    if ELEVATIONS not in data:
+        _validate_grid_size(columns, rows)
+        return [[0] * columns for _ in range(rows)]
+    heights = data[ELEVATIONS]
+    validate_elevation_shape(heights, columns, rows)
+    return [[elevation_value(value) for value in row] for row in heights]
+
+
 def contains(surface: dict, cell: dict) -> bool:
     return 0 <= cell[COLUMN] < surface[COLUMNS] and 0 <= cell[ROW] < surface[ROWS]
 

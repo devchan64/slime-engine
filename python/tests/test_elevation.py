@@ -2,10 +2,29 @@
 
 from unittest import TestCase
 
-from slime_engine.terrain import grid_height, permits_elevation_change, surface_height
+from slime_engine.terrain import (
+    ElevationGridError, elevation_grid, grid_height, permits_elevation_change, surface_height,
+)
 
 
 class ElevationTests(TestCase):
+    def test_normalized_rows_are_independent_of_the_source_and_each_other(self):
+        data = dict(elevations=["01", [-2, "12"]])
+        heights = elevation_grid(data, 2, 2)
+        self.assertEqual(heights, [[0, 1], [-2, 12]])
+        heights[1][0] = 7
+        self.assertEqual(data["elevations"][1][0], -2)
+        flat = elevation_grid({}, 2, 2)
+        flat[0][0] = 1
+        self.assertEqual(flat[1], [0, 0])
+
+    def test_invalid_height_never_becomes_flat_or_truncated(self):
+        for rows in (None, "01", [], ["0"], ["00", "00"], [None], ["0x"], [[1, False]], [[0, 1.5]]):
+            with self.subTest(rows=rows), self.assertRaises(ElevationGridError):
+                elevation_grid(dict(elevations=rows), 2, 1)
+        with self.assertRaises(ElevationGridError):
+            elevation_grid({}, True, 1)
+
     def test_height_limit_is_symmetric_and_ignores_ramps(self):
         start, end = dict(column=0, row=0), dict(column=1, row=0)
         for heights, allowed in [([2, 0], False), ([0, 2], False), ([1, 0], True), ([0, 1], True)]:

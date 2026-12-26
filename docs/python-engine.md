@@ -92,6 +92,8 @@ Python 1.10부터 소비자 저장소 루트에서 실행 환경의 `python -m s
 
 `terrain.is_bridge_span(start, end, require_deck=...)`은 (열, 행) 정수 쌍 두 개를 받아 셀을 생성하지 않고 직선 구간을 판정한다. 같은 점과 대각선은 항상 거부한다. 인접한 두 칸은 `require_deck=False`일 때만 허용한다. 호출자가 맵 경계를 확인한 뒤 `enumerate_bridge_cells`로 양 끝을 포함한 셀을 얻는다.
 
+`terrain.elevation_grid(data, columns, rows)`는 양의 정수 크기에 맞춰 `elevations`를 독립된 정수 행으로 복사한다. 문자열 행은 한 글자가 한 칸이며 목록 행은 정수나 정수 문자열을 받는다. 키를 생략한 평지는 0으로 채운다. 명시한 null, 불리언, 실수, 크기 불일치는 `ElevationGridError`로 거부한다. 교량 구간처럼 일부만 검사할 때는 `validate_elevation_shape(heights, columns, rows)`로 크기를 확인하고 `elevation_value(value)`로 해당 칸만 읽는다.
+
 `terrain.validate_bridge_clearance(ground_height, deck_height, endpoint=...)`는 지면과 상판의 정수 고도를 비교한다. 양 끝에서는 차이가 한 단계 이내여야 하며, 중간 칸에서는 지면이 상판보다 낮아야 한다. 통과하면 `None`을 반환하고 위반하면 `ValueError`를 발생시킨다. 높이 격자의 형식, 교량 ID와 좌표의 중복은 호출자가 검사한다.
 
 ## Python 1.14의 통행 영역
