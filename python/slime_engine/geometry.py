@@ -45,6 +45,23 @@ def bounded_neighbors(cell: tuple[int, int], columns: int, rows: int, directions
             yield direction, (x + dx, y + dy)
 
 
+def board_cells(columns: int, rows: int):
+    """왼쪽 위부터 각 행을 왼쪽에서 오른쪽으로 순회한다."""
+    for row in range(rows):
+        for column in range(columns):
+            yield column, row
+
+
+def center_row_edge(origin: dict, width: int, height: int) -> tuple[tuple[int, int], tuple[int, int]]:
+    """직사각형 가운데 열에서 위아래 절반이 맞닿는 두 셀을 위에서부터 반환한다."""
+    if width <= 0 or width % 2 == 0 or height <= 0 or height % 2 != 0:
+        raise ValueError("가운데 경계는 양의 홀수 너비와 양의 짝수 높이가 필요합니다.")
+    x, y = point(origin)
+    column = x + width // 2
+    lower_row = y + height // 2
+    return (column, lower_row - 1), (column, lower_row)
+
+
 def rectangle_cells(origin: dict, width: int, height: int):
     """지형 오브젝트의 원점을 고정한다. 경계 밖 셀도 잘라내거나 당기지 않는다."""
     x, y = point(origin)

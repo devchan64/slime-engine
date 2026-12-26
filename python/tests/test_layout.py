@@ -2,7 +2,7 @@
 
 from unittest import TestCase
 
-from slime_engine.geometry import cells_in_range, rectangle_cells
+from slime_engine.geometry import board_cells, cells_in_range, center_row_edge, rectangle_cells
 from slime_engine.layout import layout_regions
 from slime_engine.terrain import connects_ramp
 
@@ -73,3 +73,19 @@ class LayoutTests(TestCase):
         self.assertFalse(on_edge(board, dict(column=5, row=1), "other"))
         with self.assertRaises(KeyError):
             edge_position(board, "other", 0)
+
+
+class GridTests(TestCase):
+    def test_board_order_is_independent_of_rectangle_order(self):
+        self.assertEqual(list(board_cells(2, 2)), [(0, 0), (1, 0), (0, 1), (1, 1)])
+        self.assertEqual(list(rectangle_cells(dict(column=0, row=0), 2, 2)),
+                         [(0, 0), (0, 1), (1, 0), (1, 1)])
+        self.assertEqual(list(board_cells(0, 2)), [])
+
+    def test_center_edge_preserves_origin_and_direction(self):
+        origin = dict(column=-2, row=3)
+        self.assertEqual(center_row_edge(origin, 3, 2), ((-1, 3), (-1, 4)))
+        self.assertEqual(center_row_edge(origin, 1, 4), ((-2, 4), (-2, 5)))
+        for size in [(2, 2), (3, 1), (-1, 2), (3, 0)]:
+            with self.subTest(size=size), self.assertRaises(ValueError):
+                center_row_edge(origin, *size)
