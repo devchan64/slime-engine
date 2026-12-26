@@ -31,13 +31,26 @@ def threat_count(forecasts: Iterable[Forecast], position: dict) -> int:
     return sum(any(attacks_in_range(enemy, options, position)) for enemy, options in forecasts)
 
 
+class GuardRoute(NamedTuple):
+    destination: dict
+    path: Path
+    threats: int
+    cost: int
+
+
+def _guard_order(route: GuardRoute) -> tuple:
+    return route.threats, route.cost, len(route.path)
+
+
 def guard_step(
     routes: Iterable[tuple[int, dict, Path]], ward: dict, battlefield: dict, *,
     budget_ap: int, threats: Callable[[dict], int],
+    order: Callable[[GuardRoute], tuple] = _guard_order,
 ) -> dict | None:
     """최대 비용 오름차순 경로에서 예산 안에 보호 대상과 인접할 수 있는 첫 걸음을 고른다.
 
-    이동 비용은 AP의 1만 배 단위다. 위협 수, 비용, 걸음 수, 행, 열, 첫 칸 순으로 비교한다.
+    이동 비용은 AP의 1만 배 단위다. order의 기본값은 위협 수·비용·걸음 수 순이다.
+    비교 결과가 같은 후보는 도착 행·열과 첫 칸 순으로 결정한다.
     이동하지 않는 경로는 건너뛰며 가능한 경로가 없으면 None이다.
     """
     best = None
@@ -46,7 +59,8 @@ def guard_step(
             break
         if not path or not guard_adjacent({POSITION: destination}, ward, battlefield):
             continue
-        rank = (threats(destination), cost, len(path), destination[ROW], destination[COLUMN], path[0])
+        route = GuardRoute(destination, path, threats(destination), cost)
+        rank = (order(route), destination[ROW], destination[COLUMN], path[0])
         if best is None or rank < best:
             best = rank
     if best is None:
@@ -55,14 +69,28 @@ def guard_step(
     return dict(column=column, row=row)
 
 
+class Interception(NamedTuple):
+    enemy: dict
+    early: bool
+    cost: int
+    priority: str
+    step: dict
+
+
+def _interception_order(candidate: Interception) -> tuple:
+    return candidate.early, candidate.cost, candidate.priority
+
+
 def interception_step(
     actor: dict, allies: Sequence[dict], enemies: Iterable[dict], *,
     formation_distance: int, movement: Callable[[dict], int], approach: Callable[[dict], Approach | None],
+    can_enter: Callable[[dict, int], bool] | None = None,
+    order: Callable[[Interception], tuple] = _interception_order,
 ) -> dict | None:
-    """대형 안의 적을 먼저 저지한다. 대형 밖의 적은 이동 범위 안에서 대형에 진입할 수 있을 때만 고려한다.
+    """대형 밖의 적은 이동 상한으로 대형에 닿을 때만 can_enter(적, 상한)로 추가 검사한다.
 
-    선제 이동은 적과 가까워지면서 아군 대형을 지켜야 한다. 같은 우선순위에서는
-    접근 비용과 대상 순위를 비교한다. 이동할 후보가 없으면 None이다.
+    선제 이동은 적과 가까워지면서 아군 대형을 지켜야 한다. order는 기본적으로
+    대형 안의 적, 낮은 접근 비용, 대상 순위 순으로 비교한다. 후보가 없으면 None이다.
     """
     if not allies:
         return None
@@ -72,8 +100,12 @@ def interception_step(
         target = enemy[POSITION]
         distance = min(grid_distance(unit[POSITION], target) for unit in allies)
         early = distance > formation_distance
-        if early and distance > formation_distance + movement(enemy):
-            continue
+        if early:
+            limit = movement(enemy)
+            if distance > formation_distance + limit:
+                continue
+            if can_enter is not None and not can_enter(enemy, limit):
+                continue
         plan = approach(enemy)
         if not plan:
             continue
@@ -85,7 +117,7 @@ def interception_step(
                 continue
             if all(grid_distance(step, unit[POSITION]) > formation_distance for unit in allies):
                 continue
-        rank = early, cost, priority
+        rank = order(Interception(enemy, early, cost, priority, step))
         if best_rank is None or rank < best_rank:
             best_rank, best_step = rank, step
     return best_step

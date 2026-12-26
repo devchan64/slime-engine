@@ -36,6 +36,39 @@ class EscortTests(TestCase):
         self.assertEqual(choose(1), cell(1))
         self.assertEqual(choose(2), cell(0))
 
+    def test_guard_order_can_prefer_cost_but_cannot_expand_budget(self):
+        board = dict(elevations=[[0, 0], [0, 0]])
+        routes = [(10000, cell(1), ((1, 0),)), (20000, cell(0, 1), ((0, 1),))]
+
+        def choose(budget, order):
+            return guard_step(routes, unit(0), board, budget_ap=budget,
+                              threats=lambda pos: int(pos == cell(1)), order=order)
+
+        self.assertEqual(choose(2, lambda route: (route.cost,)), cell(1))
+        self.assertEqual(choose(2, lambda route: (route.threats,)), cell(0, 1))
+        self.assertEqual(choose(1, lambda route: (route.threats,)), cell(1))
+
+    def test_interception_filters_early_candidates_before_comparing_routes(self):
+        near, blocked, reachable, distant = map(unit, (2, 3, 4, 6))
+        checked, planned = [], []
+
+        def can_enter(enemy, limit):
+            checked.append((enemy, limit))
+            return enemy is not blocked
+
+        def plan(enemy):
+            planned.append(enemy)
+            return 1, "a", cell(0) if enemy is near else cell(2), enemy
+
+        chosen = interception_step(
+            unit(1), [unit(0)], [near, blocked, reachable, distant], formation_distance=2,
+            movement=lambda enemy: 2, can_enter=can_enter, approach=plan,
+            order=lambda candidate: (not candidate.early,),
+        )
+        self.assertEqual(checked, [(blocked, 2), (reachable, 2)])
+        self.assertEqual(planned, [near, reachable])
+        self.assertEqual(chosen, cell(2))
+
     def test_interception_preserves_formation_and_prioritizes_near_enemies(self):
         near, far = unit(2), unit(5)
         def choose(enemies, step, movement=3):
