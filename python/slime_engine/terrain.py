@@ -83,3 +83,11 @@ def advance_straight(origin: dict, direction: tuple[int, int], steps: int, board
             break
         position = target
     return position
+
+
+def connects_ramp(start: dict, end: dict, ramps: list[dict], *, coordinates_only: bool) -> bool:
+    """양방향 경사로를 찾는다. 좌표만 비교할지 셀의 추가 속성까지 비교할지는 호출자가 정한다."""
+    if coordinates_only:
+        endpoints = {point(start), point(end)}
+        return any({point(edge[START]), point(edge[END])} == endpoints for edge in ramps)
+    return any((edge[START], edge[END]) in ((start, end), (end, start)) for edge in ramps)

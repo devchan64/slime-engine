@@ -43,3 +43,22 @@ def bounded_neighbors(cell: tuple[int, int], columns: int, rows: int, directions
     for direction, (dx, dy) in directions.items():
         if 0 <= x + dx < columns and 0 <= y + dy < rows:
             yield direction, (x + dx, y + dy)
+
+
+def rectangle_cells(origin: dict, width: int, height: int):
+    """지형 오브젝트의 원점을 고정한다. 경계 밖 셀도 잘라내거나 당기지 않는다."""
+    x, y = point(origin)
+    for dx in range(width):
+        for dy in range(height):
+            yield x + dx, y + dy
+
+
+def cells_in_range(origin: dict, board: dict, minimum: int, maximum: int) -> list[dict]:
+    """보드 안에서 맨해튼 거리의 양 끝을 포함해 행 우선 순서로 반환한다."""
+    x, y = point(origin)
+    return [
+        dict(column=col, row=row)
+        for row in range(max(0, y - maximum), min(board[ROWS], y + maximum + 1))
+        for col in range(max(0, x - maximum), min(board[COLUMNS], x + maximum + 1))
+        if minimum <= distance((x, y), (col, row)) <= maximum
+    ]

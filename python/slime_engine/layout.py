@@ -1,0 +1,75 @@
+"""연결 방향을 보존해 각 지역을 겹치지 않는 정수 격자에 배치한다."""
+
+CONNECTIONS = "connections"
+TARGET = "target"
+DIRECTION = "direction"
+AXES = (("west", "east"), ("north", "south"))
+
+
+def _check_reachability(regions: dict, origin: str) -> None:
+    if origin not in regions:
+        raise ValueError("월드맵 기준 지역이 없습니다.")
+    reached = {origin}
+    pending = [origin]
+    for region in pending:
+        for edge in regions[region][CONNECTIONS]:
+            target = edge[TARGET]
+            if target not in regions:
+                raise ValueError("월드맵 연결 대상이 없습니다.")
+            if target not in reached:
+                reached.add(target)
+                pending.append(target)
+    if len(reached) != len(regions):
+        raise ValueError("월드맵에 연결되지 않은 맵이 있습니다.")
+
+
+def _axis_groups(regions: dict, axis: tuple[str, str]) -> dict[str, str]:
+    """다른 축으로 연결된 지역은 같은 좌표를 쓴다. 연결 순서가 동률 정렬의 대표 이름을 결정한다."""
+    parents = {name: name for name in regions}
+
+    def root(name):
+        while parents[name] != name:
+            name = parents[name]
+        return name
+
+    for name, region in regions.items():
+        for edge in region[CONNECTIONS]:
+            if edge[DIRECTION] not in axis:
+                parents[root(edge[TARGET])] = root(name)
+    return {name: root(name) for name in regions}
+
+
+def _axis_positions(regions: dict, origin: str, axis: tuple[str, str]) -> dict[str, int]:
+    groups = _axis_groups(regions, axis)
+    negative, positive = axis
+    predecessors = {group: set() for group in groups.values()}
+    for name, region in regions.items():
+        for edge in region[CONNECTIONS]:
+            source, target = groups[name], groups[edge[TARGET]]
+            if edge[DIRECTION] == positive:
+                predecessors[target].add(source)
+            elif edge[DIRECTION] == negative:
+                predecessors[source].add(target)
+
+    # 같은 단계에 놓일 수 있는 그룹을 모두 배치한 뒤 다음 단계로 넘어간다.
+    remaining = set(predecessors)
+    order = {}
+    while remaining:
+        ready = sorted(group for group in remaining if not predecessors[group] & remaining)
+        if not ready:
+            raise ValueError("월드맵의 연결 방향과 상대 배치가 충돌합니다.")
+        for group in ready:
+            order[group] = len(order)
+        remaining.difference_update(ready)
+    offset = order[groups[origin]]
+    return {name: order[group] - offset for name, group in groups.items()}
+
+
+def layout_regions(regions: dict, origin: str) -> dict[str, tuple[int, int]]:
+    """기준 지역을 (0, 0)에 둔다. 도달 불가·방향 충돌·중복 좌표는 부분 결과 없이 거부한다."""
+    _check_reachability(regions, origin)
+    columns, rows = (_axis_positions(regions, origin, axis) for axis in AXES)
+    positions = {name: (columns[name], rows[name]) for name in regions}
+    if len(set(positions.values())) != len(positions):
+        raise ValueError("월드맵의 서로 다른 맵 배치가 겹칩니다.")
+    return positions

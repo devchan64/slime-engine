@@ -33,3 +33,9 @@ python3 -m venv .venv
 ```
 
 Python 3.10 이상과 venv가 필요하다. 빌드 도구를 준비한 뒤에는 외부 인덱스 없이 Wheel을 만들고 빈 환경에 설치해 테스트한다. 출력은 `python/dist/`에 저장한다. 서버의 `vendor/`에는 검증한 Wheel과 SHA256SUMS만 반영하고 이전 버전 파일은 제거한다. 서버의 requirements.txt에 해당 파일을 지정한다. 일반 Python 소비자는 Wheel을 pip로 설치한다. 엔진 저장소와 서버 저장소는 각각 독립적으로 테스트할 수 있다.
+
+## Python 1.2의 지도 계산
+
+`layout_regions`는 지역별 connections의 target과 direction을 읽는다. 동서 연결은 행을, 남북 연결은 열을 공유한다. 연결 순서로 그룹 대표를 정하고 같은 단계의 대표 이름을 정렬한다. 기준 지역은 서버가 선택한다. 누락된 연결 대상, 단절, 방향 충돌, 좌표 중복은 ValueError로 보고한다.
+
+`rectangle_cells`는 고정 원점의 직사각형을 열 우선으로 나열한다. `square_cells`는 유닛 전용으로 경계에서 원점을 당긴다. `cells_in_range`는 장애물과 관계없이 거리 구간 안의 보드 좌표를 행 우선으로 반환한다. `connects_ramp`는 경사로 양방향을 확인하며 좌표만 비교하는 필드와 전체 셀을 비교하는 전투를 구분한다.
