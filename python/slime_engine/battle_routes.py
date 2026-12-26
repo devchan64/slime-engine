@@ -1,10 +1,10 @@
 """전투 경로와 강제 이동이 공유하는 점유 판정 및 목적지 행동력 비용."""
 
-from collections.abc import Iterable, Iterator, Set
+from collections.abc import Callable, Iterable, Iterator, Set
 
 from .battlefield import TILES, permits_battle_step
 from .billboard import POSITION
-from .costs import BASIS_POINTS, CostForecast, forecast_path, forecast_step
+from .costs import BATTLE_STEP_AP, BASIS_POINTS, CostForecast, StepCharge, charge_step, forecast_path, forecast_step
 from .geometry import point
 from .routes import weighted_routes
 from .terrain import advance_straight
@@ -48,6 +48,17 @@ def cost_at(board: dict, pos: dict) -> dict:
     return _tile_rule(board, point(pos))
 
 
+def battle_step_charge(
+    board: dict, pos: dict, balance: int, *, draw: Callable[[], int] | None,
+) -> StepCharge | None:
+    """추첨 상태가 없는 이전 전투는 draw=None으로 고정 비용을 적용한다. 잔액이 없으면 칸을 읽지 않는다."""
+    if balance < BATTLE_STEP_AP:
+        return None
+    if draw is None:
+        return StepCharge(BATTLE_STEP_AP, balance - BATTLE_STEP_AP, None, 0)
+    return charge_step(balance, cost_at(board, pos), draw)
+
+
 def forecast_route(board: dict, path: Path) -> CostForecast:
     """출발점을 뺀 경로의 최소·최대·기대 비용을 난수 추첨 없이 합산한다."""
     return forecast_path(_tile_rule(board, cell) for cell in path)
@@ -61,7 +72,7 @@ def battle_routes(
         if not permits_unit_step(board, actor, origin, destination, blocked):
             return None
         if AP_COSTS not in board:
-            return BASIS_POINTS
+            return BATTLE_STEP_AP * BASIS_POINTS
         forecast = forecast_step(cost_at(board, destination))
         return forecast.maximum * BASIS_POINTS if conservative else forecast.weighted
 

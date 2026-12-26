@@ -5,7 +5,7 @@ from copy import deepcopy
 from typing import NamedTuple
 
 from .battlefield import MOVEMENT_TILES, ROAD, TILES, movement_surface, terrain_cells
-from .costs import BASE_COST, BASIS_POINTS, CHANCE, EXTRA_COST
+from .costs import BASE_COST, BASIS_POINTS, BATTLE_STEP_AP, CHANCE, EXTRA_COST
 from .geometry import point
 from .terrain import FIELD_BLOCKED_TILES, find_bridge_surface
 
@@ -38,7 +38,7 @@ def _read_rule(row: dict, resource: str) -> dict | None:
         raise ValueError(f"{tile}의 {resource} 비용과 확률은 정수여야 합니다.")
     if rule[BASE_COST] < 1 or rule[EXTRA_COST] < 0 or not 0 <= rule[CHANCE] <= BASIS_POINTS:
         raise ValueError(f"{tile}의 {resource} 비용 또는 확률이 범위를 벗어났습니다.")
-    if resource == AP and rule[BASE_COST] != 1:
+    if resource == AP and rule[BASE_COST] != BATTLE_STEP_AP:
         raise ValueError(f"{tile}의 전투 기본 이동 비용은 1 AP여야 합니다.")
     return deepcopy(rule)
 

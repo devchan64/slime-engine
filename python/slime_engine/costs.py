@@ -4,6 +4,8 @@ from collections.abc import Callable, Iterable
 from typing import NamedTuple
 
 BASIS_POINTS = 10_000
+BATTLE_STEP_AP = 1
+CARRY_OVER_POLICY = 2
 BASE_COST = "baseCost"
 EXTRA_COST = "extraCost"
 CHANCE = "extraChanceBasisPoints"
@@ -42,6 +44,31 @@ def roll_extra_cost(rule: dict, draw: Callable[[], int]) -> tuple[int | None, in
         return None, 0
     roll = draw()
     return roll, rule[EXTRA_COST] if roll < chance else 0
+
+
+class StepCharge(NamedTuple):
+    cost: int
+    balance_after: int
+    roll: int | None
+    extra: int
+
+
+def charge_step(balance: int, rule: dict, draw: Callable[[], int]) -> StepCharge | None:
+    """기본 비용이 부족하면 추첨 없이 None을 반환한다. 추가 비용은 잔액을 음수로 만들 수 있다."""
+    base = rule[BASE_COST]
+    if balance < base:
+        return None
+    roll, extra = roll_extra_cost(rule, draw)
+    total = base + extra
+    return StepCharge(total, balance - total, roll, extra)
+
+
+def recovered_ap(balance: int, maximum: int, penalty: int, *, policy: int | None) -> int:
+    """정책 2는 음수 잔액도 이월한다. 이전 저장본과 미등록 정책은 최대치에서 페널티를 뺀다."""
+    if policy != CARRY_OVER_POLICY:
+        return max(0, maximum - penalty)
+    gain = max(0, maximum // 2 - penalty)
+    return min(maximum, balance + gain)
 
 
 def scale_amount(amount: int, basis_points: int, *, units_per_point: int = 1) -> int:
