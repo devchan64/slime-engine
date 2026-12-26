@@ -100,6 +100,8 @@ Python 1.10부터 소비자 저장소 루트에서 실행 환경의 `python -m s
 
 ## Python 1.14의 통행 영역
 
+`field.tower_cells(objects)`가 반환한 결계탑 원점은 지면과 교량 판정 후 차단한다. `field.tower_start(tower, walkable)`는 아래·오른쪽·위·왼쪽 순으로 첫 통행 칸을 반환하고 모두 막히면 None을 반환한다. `field.object_obstacles(obj, properties)`와 `field.field_blocked_edges(objects, properties)`는 텍스처 공용 속성을 우선한다. 이미 속성을 적용한 목록은 경계 계산 시 properties를 생략할 수 있다. 3×2 배치물의 가운데 두 칸 사이만 양방향으로 막으려면 반환한 경계를 `terrain.reachable_cells`의 `blocked_edges`로 전달한다.
+
 `terrain.reachable_cells(start, columns, rows, blocked, elevations=...)`는 시작점에서 상하좌우로 이동할 수 있는 모든 칸을 시작점 포함 (열, 행) 쌍의 집합으로 반환한다. 차단된 칸은 제외하며, 인접한 두 칸의 높이 차가 한 단계 이하여야 한다. 높이 차가 큰 변 옆의 칸도 다른 방향에서 우회해 들어갈 수 있다. 고도표를 생략하면 평지로 처리한다.
 
 시작점이 경계를 벗어나거나 차단되면 `ValueError`가 발생한다. 호출자는 고도표의 행·열과 정수 값을 검증하고 건물·장식 등의 점유를 차단 집합에 반영한다. 출구 연결과 고립된 공간의 허용 여부는 편집기가 판단한다.

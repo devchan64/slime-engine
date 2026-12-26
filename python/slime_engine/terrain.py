@@ -189,6 +189,7 @@ def reachable_cells(
     *,
     elevations: Sequence[Sequence[int]] | None = None,
     bridges: Sequence[dict] = (),
+    blocked_edges: Set[frozenset[tuple[int, int]]] = frozenset(),
 ) -> set[tuple[int, int]]:
     """시작점을 포함해 상하좌우로 연결된 칸을 반환한다. 고도표가 없으면 평지로 본다.
 
@@ -210,6 +211,8 @@ def reachable_cells(
         x, y = current
         for _, neighbor in bounded_neighbors(current, columns, rows, FACING_VECTORS):
             if neighbor in blocked or neighbor in reached:
+                continue
+            if blocked_edges and frozenset((current, neighbor)) in blocked_edges:
                 continue
             nx, ny = neighbor
             if current in deck or neighbor in deck:
