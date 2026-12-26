@@ -68,3 +68,18 @@ def adjacent_height_step(start: dict, end: dict, heights: list) -> bool:
         grid_distance(start, end) == 1
         and abs(heights[start[ROW]][start[COLUMN]] - heights[end[ROW]][end[COLUMN]]) <= 1
     )
+
+
+def advance_straight(origin: dict, direction: tuple[int, int], steps: int, board: dict, can_enter) -> dict:
+    """한 칸씩 진행해 마지막 허용 위치를 반환한다. 경계 밖에서는 통행 판정을 호출하지 않는다."""
+    dx, dy = direction
+    if abs(dx) + abs(dy) != 1:
+        raise ValueError("상하좌우 한 칸의 방향이 필요합니다.")
+    position = origin
+    for _ in range(steps):
+        x, y = point(position)
+        target = dict(column=x + dx, row=y + dy)
+        if not contains(board, target) or not can_enter(position, target):
+            break
+        position = target
+    return position

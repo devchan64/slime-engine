@@ -87,3 +87,16 @@ def weighted_routes(start: dict, step_cost, *, limit=None):
             cost = step_cost(position, dict(column=col, row=row))
             if cost is not None:
                 heappush(queue, (total + cost, steps + 1, row, col, path + ((col, row),)))
+
+
+def visible_region(origin: tuple[int, int], radius: int, neighbors, opaque) -> set[tuple[int, int]]:
+    """인접 경로를 따라 시야를 확장한다. 차폐 칸 자체는 보이지만 통과하지 않는다."""
+    visible = {origin}
+    frontier = {origin}
+    for _ in range(radius):
+        adjacent = {cell for current in frontier for cell in neighbors(current)}
+        frontier = {cell for cell in adjacent - visible if not opaque(cell)}
+        visible.update(adjacent)
+        if not frontier:
+            break
+    return visible
