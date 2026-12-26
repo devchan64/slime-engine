@@ -147,3 +147,11 @@ Python 1.10부터 소비자 저장소 루트에서 실행 환경의 `python -m s
 `city.city_grid(data)`는 양의 정수인 `columns`와 `rows`, 그 크기에 맞는 문자열 행 목록 `terrainRows`를 읽는다. `city.TERRAIN_CODES`에 없는 코드는 `ValueError`로 거부한다. 반환값은 왼쪽 위를 (0, 0)으로 한 지형 차단 칸 집합과 정수 고도표 사본이다. 물·얕은 물·깊은 물·바위(`w h q b`)를 차단한다. 건물과 장식 점유는 호출자가 추가한다. 코드표를 JSON으로 보낼 때는 `dict(city.TERRAIN_CODES)`로 복사한다.
 
 `city.city_elevations(data)`는 도시 고도표만 읽는다. 생략하거나 null인 고도표는 0으로 채우고, 명시한 고도표는 0~20 정수 배열만 허용한다. 크기나 값이 잘못되면 `ElevationGridError`가 발생한다. 도시 편집기의 최소 크기, 시설과 출구 규칙은 별도로 검사한다.
+
+## Python 1.25의 전투 지형과 야외 교량
+
+`battlefield.MOVEMENT_TILES`는 전투 지형 문자에 대응하는 이동 비용 원장의 타일 ID다. `battlefield.PALETTE_OVERRIDES`는 야외 범례에 덧씌우는 전투 편집용 이름이다. 예를 들어 `t`의 외형은 `thicket`, 이동 비용은 `wall`이다. 이전 전투의 수면 코드는 유지하며 명시적 장애물 전장에서는 허용하지 않는다.
+
+`terrain.field_blocked_cells(terrain, tile_rows, codes)`는 원본 차단 좌표와 타일 차단을 합쳐 교량 양 끝을 제외한 상판만 연다. 지면 원본은 유지한다. 크기가 다르면 `ValueError`, 등록되지 않은 문자는 `KeyError`를 낸다. 별도 편집 범례는 `blocked_tiles`로 지정한다. 빌보드 점유는 결과에 추가한다.
+
+`terrain.bridge_deck_positions(bridge)`는 검증된 직선 교량의 상판 좌표를 시작점 순서로 반환한다. `terrain.reachable_cells(..., elevations=heights, bridges=bridges)`에 같은 교량을 넘기면 상판 고도와 옆면 진입 제한을 적용한다. 상판 좌표에 추가된 장식의 차단은 유지한다.

@@ -140,3 +140,15 @@ class ExplicitFieldTests(TestCase):
                 validate_obstacle_links(dict(objects=objects), blocked)
         validate_obstacle_links(dict(objects=[rock, dict(role="scenery")]), blocked)
         validate_obstacle_links({}, set())
+
+
+class TerrainCodeTests(TestCase):
+    def test_editor_and_cost_names_stay_distinct(self):
+        from slime_engine.battlefield import EXPLICIT_TERRAIN_CODES, MOVEMENT_TILES, PALETTE_OVERRIDES
+
+        self.assertEqual(EXPLICIT_TERRAIN_CODES, frozenset("gdfprtabvlmucesyxkRABCDEFGHIJK"))
+        self.assertEqual(dict(PALETTE_OVERRIDES), dict(r="rock", t="thicket", y="tree-base",
+                                                       e="reed-bed", R="dry-soil-branches"))
+        self.assertEqual([MOVEMENT_TILES[c] for c in "rtyeRwhq"], [
+            "boulder", "wall", "wall", "reed-bed", "dry-soil-branches", "water", "shallow-water", "deep-water",
+        ])

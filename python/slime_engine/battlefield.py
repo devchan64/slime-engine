@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable, Iterator, Set
 from enum import Enum, auto
+from types import MappingProxyType
 
 from .billboard import POSITION
 from .geometry import COLUMN, COLUMNS, ROW, ROWS, point
@@ -19,8 +20,23 @@ TERRAIN = "terrain"
 OBSTACLE_LAYOUT = "obstacleLayout"
 MIN_SPAWN_CANDIDATES = 4
 EXPLICIT_LAYOUT = "explicit"
-# 명시적 장애물 전투필드의 문자 형식이다. 야외 지도와 과거 저장 전투에는 적용하지 않는다.
-EXPLICIT_TERRAIN_CODES = frozenset("gdfprtabvlmucesyxkRABCDEFGHIJK")
+# 이동 비용 원장의 타일 ID다. 과거 저장 전투의 수면 코드도 유지한다.
+MOVEMENT_TILES = MappingProxyType({
+    "g": "grass", "d": "dew", "f": "flowers", "p": "road", "r": "boulder", "t": "wall",
+    "w": "water", "a": "ash", "b": "boulder", "v": "gravel", "l": "leaf-litter", "m": "moss",
+    "u": "mud", "c": "paving", "e": "reed-bed", "s": "stone", "y": "wall", "x": "wall",
+    "h": "shallow-water", "q": "deep-water", "k": "cactus", "R": "dry-soil-branches",
+    "A": "wind-swept-grass", "B": "upland-grass-earth", "C": "upland-rock-grass",
+    "D": "golden-grain-field", "E": "tilled-furrows", "F": "farm-embankment",
+    "G": "fallen-orchard-fruit", "H": "dirt-road", "I": "stone-road",
+    "J": "fractured-bedrock", "K": "angular-quarry-scree",
+})
+# 전투 팔레트는 야외 범례를 상속하되 장애물 외형을 이동 비용보다 세분한다.
+PALETTE_OBSTACLES = MappingProxyType({"r": "rock", "t": "thicket", "y": "tree-base"})
+PALETTE_OVERRIDES = MappingProxyType({
+    **PALETTE_OBSTACLES, "e": MOVEMENT_TILES["e"], "R": MOVEMENT_TILES["R"],
+})
+EXPLICIT_TERRAIN_CODES = frozenset(MOVEMENT_TILES) - frozenset("whq")
 EXPLICIT_BLOCKED_CODES = frozenset("brtxyk")
 Cell = tuple[int, int]
 

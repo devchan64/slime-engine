@@ -28,3 +28,28 @@ class ReachableCellsTests(TestCase):
         for start in ((-1, 0), (0, 1), (1, 0)):
             with self.assertRaises(ValueError):
                 reachable_cells(start, 2, 1, {(1, 0)})
+
+
+class FieldBridgeTests(TestCase):
+    def test_open_only_deck_and_reject_side_entry(self):
+        from slime_engine.terrain import field_blocked_cells
+
+        bridge = dict(start=dict(column=0, row=0), end=dict(column=2, row=0), elevation=3)
+        terrain = dict(columns=3, rows=2, blocked=[[1, 0]], bridges=[bridge])
+        blocked = field_blocked_cells(terrain, ["gwg", "wgw"], dict(g="grass", w="water"))
+        self.assertEqual(blocked, {(0, 1), (2, 1)})
+        self.assertEqual(terrain["blocked"], [[1, 0]])
+        heights = [[3, 0, 3], [0, 3, 0]]
+        reached = reachable_cells((0, 0), 3, 2, blocked, elevations=heights, bridges=[bridge])
+        self.assertEqual(reached, {(0, 0), (1, 0), (2, 0)})
+        heights[0][0] = 1
+        self.assertEqual(reachable_cells((0, 0), 3, 2, blocked, elevations=heights, bridges=[bridge]), {(0, 0)})
+
+    def test_source_and_tile_blocks_survive_at_bridge_ends(self):
+        from slime_engine.terrain import field_blocked_cells
+
+        bridge = dict(start=dict(column=2, row=0), end=dict(column=0, row=0))
+        terrain = dict(columns=3, rows=1, blocked=[[0, 0]], bridges=[bridge])
+        self.assertEqual(field_blocked_cells(terrain, ["gww"], dict(g="grass", w="water")), {(0, 0), (2, 0)})
+        with self.assertRaises(ValueError):
+            field_blocked_cells(terrain, ["g"], dict(g="grass"))

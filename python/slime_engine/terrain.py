@@ -1,11 +1,12 @@
 """격자와 교량의 이동 경계. 맵별 비용·점유·버전 선택은 호출자가 담당한다."""
 
 from collections import deque
-from collections.abc import Callable, Sequence, Set
+from collections.abc import Callable, Iterator, Mapping, Sequence, Set
 
 from .facing import FACING_VECTORS
 from .geometry import bounded_neighbors, BLOCKED, COLUMN, COLUMNS, END, ROW, ROWS, START, distance, grid_distance, point
 
+FIELD_BLOCKED_TILES = frozenset({"cactus", "boulder", "wall", "water", "shallow-water", "deep-water"})
 BRIDGES = "bridges"
 ELEVATION = "elevation"
 ELEVATIONS = "elevations"
@@ -117,6 +118,29 @@ def enumerate_bridge_cells(current_bridge_record: dict) -> list[dict]:
     return [dict(column=x + i * dx, row=y + i * dy) for i in range(length + 1)]
 
 
+def bridge_deck_positions(bridge: dict) -> Iterator[tuple[int, int]]:
+    """검증된 직선 교량에서 양쪽 지면 진입점을 뺀 상판만 시작점 순서로 읽는다."""
+    for cell in enumerate_bridge_cells(bridge)[1:-1]:
+        yield point(cell)
+
+
+def field_blocked_cells(
+    terrain: dict, tile_rows: Sequence[str], codes: Mapping[str, str], *,
+    blocked_tiles: Set[str] = FIELD_BLOCKED_TILES,
+) -> set[tuple[int, int]]:
+    """지면 차단을 합친 뒤 교량 상판만 연다. 장식과 건물 점유는 호출자가 마지막에 더한다."""
+    if len(tile_rows) != terrain[ROWS] or any(len(row) != terrain[COLUMNS] for row in tile_rows):
+        raise ValueError("필드와 지형 크기 불일치")
+    blocked = {tuple(cell) for cell in terrain[BLOCKED]}
+    for y, row in enumerate(tile_rows):
+        for x, code in enumerate(row):
+            if codes[code] in blocked_tiles:
+                blocked.add((x, y))
+    for bridge in terrain.get(BRIDGES, []):
+        blocked.difference_update(bridge_deck_positions(bridge))
+    return blocked
+
+
 def find_bridge_surface(current_cell_position: dict, current_map_definition: dict):
     for bridge in current_map_definition.get(BRIDGES, []):
         if current_cell_position in enumerate_bridge_cells(bridge)[1:-1]:
@@ -164,15 +188,21 @@ def reachable_cells(
     blocked: Set[tuple[int, int]],
     *,
     elevations: Sequence[Sequence[int]] | None = None,
+    bridges: Sequence[dict] = (),
 ) -> set[tuple[int, int]]:
     """시작점을 포함해 상하좌우로 연결된 칸을 반환한다. 고도표가 없으면 평지로 본다.
 
+    교량이 있으면 지면 대신 상판 높이를 사용하고 옆면 진입을 막는다.
     시작점은 경계 안의 통행 가능한 칸이어야 한다. 고도표의 크기와 값은 호출자가 검증한다.
     """
     column, row = start
     if not (0 <= column < columns and 0 <= row < rows) or start in blocked:
         raise ValueError("출발점은 통행 가능한 칸이어야 합니다.")
 
+    surface = {BRIDGES: bridges}
+    deck = {cell for bridge in bridges for cell in bridge_deck_positions(bridge)}
+    if elevations is not None:
+        surface[ELEVATIONS] = elevations
     reached = {start}
     pending = deque([start])
     while pending:
@@ -182,7 +212,14 @@ def reachable_cells(
             if neighbor in blocked or neighbor in reached:
                 continue
             nx, ny = neighbor
-            if elevations is not None and not _within_one_level(elevations[y][x], elevations[ny][nx]):
+            if current in deck or neighbor in deck:
+                origin = {COLUMN: x, ROW: y}
+                target = {COLUMN: nx, ROW: ny}
+                if not resolve_bridge_step(origin, target, surface):
+                    continue
+                if not _within_one_level(surface_height(surface, origin), surface_height(surface, target)):
+                    continue
+            elif elevations is not None and not _within_one_level(elevations[y][x], elevations[ny][nx]):
                 continue
             reached.add(neighbor)
             pending.append(neighbor)
