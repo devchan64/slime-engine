@@ -111,3 +111,9 @@ Python 1.10부터 소비자 저장소 루트에서 실행 환경의 `python -m s
 `billboard.display_record(obj, shared)`는 원본 위에 공용 속성을 덮어쓴 얕은 사본을 반환한다. 차단 설정이 양쪽에 없으면 기본값은 False다. 공용 앵커 방식이 `tile-intersection` 또는 `tile-bottom-center`일 때만 공용 `anchorY`로 표시 방향을 결정한다. 0.5 미만은 `top`, 그 외는 `bottom`이고 값이 빠지면 `KeyError`가 발생한다. 다른 방식은 기존 방향을 유지한다.
 
 `billboard.blocked_cells(obj, properties)`는 차단이 설정된 경우 원본 오브젝트의 위치에서 유효 속성의 폭과 높이만큼 열 우선으로 칸을 생성한다. 속성이 이미 적용된 레코드는 두 번째 인자를 생략한다. 차단하지 않으면 위치와 크기를 읽지 않는다. 호출자는 차단 여부와 크기를 검증하고 맵별 통로 규칙을 적용한다.
+
+## Python 1.17의 전투필드 배치
+
+`battlefield.placement_issue(obj, footprint, blocked, blocks_movement=...)`는 한 오브젝트의 배치 오류를 `PlacementIssue`로 반환하며 정상이면 `None`을 반환한다. 점유 영역과 차단 영역은 (열, 행) 쌍의 집합이다. 역할을 생략하면 통행 장식으로 본다. 통행 장식은 차단 칸을 소유하거나 덮을 수 없다. 장애물의 `blockedCells`는 원점을 포함하고 중복 없이 실제 점유 영역과 차단 영역 양쪽에 속해야 한다. 직사각형 전체를 차단할 필요는 없다.
+
+호출자는 등록 정보와 좌표 범위를 검사하고 차단 칸의 소유권이 배치 사이에서 중복되거나 누락되지 않았는지 확인한다. `battlefield.opposing_spawns(allies, enemies, columns, rows)`는 두 진영의 좌표 집합이 겹치지 않고 180도 회전 대칭인지 판정한다. 후보 수, 중복 및 지형 통행 조건은 호출자가 검사한다.
