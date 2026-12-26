@@ -80,6 +80,25 @@ def charge_step(balance: int, rule: dict, draw: Callable[[], int]) -> StepCharge
     return StepCharge(total, balance - total, roll, extra)
 
 
+def attribute_limit(
+    attribute_units: int, *, base: int, gain_per_point: int, units_per_point: int,
+) -> int:
+    """기준 능력치 대비 증감량에 점당 증가분을 곱한 뒤 한 번만 내리고 기본 한도에 더한다."""
+    if units_per_point <= 0:
+        raise ValueError("능력치 1점의 단위 수는 양수여야 합니다.")
+    return base + attribute_units * gain_per_point // units_per_point
+
+
+def maximum_ap(
+    attribute_units: int, *, base_ap: int, units_per_point: int, weight_grams: int, grams_per_ap: int,
+) -> int:
+    """능력치 합계 1점당 AP 1을 얻는다. 장비 무게로 잃는 AP는 별도로 내리며 한도는 0 이상이다."""
+    if grams_per_ap <= 0:
+        raise ValueError("AP 1당 장비 무게는 양수여야 합니다.")
+    limit = attribute_limit(attribute_units, base=base_ap, gain_per_point=1, units_per_point=units_per_point)
+    return max(0, limit - weight_grams // grams_per_ap)
+
+
 def recovered_ap(balance: int, maximum: int, penalty: int, *, policy: int | None) -> int:
     """정책 2는 음수 잔액도 이월한다. 이전 저장본과 미등록 정책은 최대치에서 페널티를 뺀다."""
     if policy != CARRY_OVER_POLICY:
