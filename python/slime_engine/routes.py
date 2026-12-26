@@ -3,9 +3,10 @@
 from collections import deque
 from heapq import heappop, heappush
 
+from .facing import DOWN, FACING_VECTORS, LEFT, RIGHT, UP
 from .geometry import BLOCKED, COLUMN, COLUMNS, ROW, ROWS, grid_distance, point
 
-NEIGHBORS = ((0, -1), (-1, 0), (1, 0), (0, 1))
+NEIGHBORS = tuple(FACING_VECTORS[key] for key in (UP, LEFT, RIGHT, DOWN))
 
 
 def make_route_finder(start, surface, *, max_steps=None, can_step=None):

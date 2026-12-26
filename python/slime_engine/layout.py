@@ -1,9 +1,24 @@
 """연결 방향을 보존해 각 지역을 겹치지 않는 정수 격자에 배치한다."""
 
+from .facing import DOWN, FACING_VECTORS, LEFT, RIGHT, UP
+from .geometry import point
+
 CONNECTIONS = "connections"
 TARGET = "target"
 DIRECTION = "direction"
-AXES = (("west", "east"), ("north", "south"))
+WEST, EAST = "west", "east"
+NORTH, SOUTH = "north", "south"
+AXES = ((WEST, EAST), (NORTH, SOUTH))
+COMPASS = {WEST: LEFT, EAST: RIGHT, NORTH: UP, SOUTH: DOWN}
+
+
+def matches_direction(origin: dict, target: dict, direction: str) -> bool:
+    """지역 간 거리는 달라도 한 축으로만 연결한다. 미등록 방향은 KeyError로 거부한다."""
+    x, y = point(origin)
+    col, row = point(target)
+    dx, dy = col - x, row - y
+    offset = (dx > 0) - (dx < 0), (dy > 0) - (dy < 0)
+    return offset == FACING_VECTORS[COMPASS[direction]]
 
 
 def _check_reachability(regions: dict, origin: str) -> None:

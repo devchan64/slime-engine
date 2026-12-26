@@ -21,11 +21,15 @@ def facing_toward(origin: dict, target: dict, previous: str = DEFAULT_FACING) ->
             or any(type(v) is not int for v in cell.values())
         ):
             raise ValueError("전투 방향 계산에는 정수 column/row 좌표가 필요합니다.")
-    dc = target[COLUMN] - origin[COLUMN]
-    dr = target[ROW] - origin[ROW]
+    direction = dominant_facing(target[COLUMN] - origin[COLUMN], target[ROW] - origin[ROW], prefer_columns=True)
+    return previous if direction is None else direction
+
+
+def dominant_facing(dc: int, dr: int, *, prefer_columns: bool) -> str | None:
+    """두 축의 이동량이 같으면 호출자가 정한 축을 따른다. 정지 시 방향은 정하지 않는다."""
     if not dc and not dr:
-        return previous
-    if abs(dc) >= abs(dr):
+        return None
+    if abs(dc) > abs(dr) or (prefer_columns and abs(dc) == abs(dr)):
         return RIGHT if dc > 0 else LEFT
     return DOWN if dr > 0 else UP
 

@@ -39,3 +39,21 @@ class LayoutTests(TestCase):
         ramps = [dict(start=end, end=dict(start, extra=True))]
         self.assertTrue(connects_ramp(start, end, ramps, coordinates_only=True))
         self.assertFalse(connects_ramp(start, end, ramps, coordinates_only=False))
+
+    def test_links_require_one_axis_and_the_requested_sign(self):
+        from slime_engine.layout import matches_direction
+
+        origin = dict(column=2, row=3)
+        for direction, x, y in [("east", 5, 3), ("west", -1, 3), ("north", 2, 0), ("south", 2, 5)]:
+            self.assertTrue(matches_direction(origin, dict(column=x, row=y), direction))
+        for target in [origin, dict(column=4, row=4), dict(column=1, row=3)]:
+            self.assertFalse(matches_direction(origin, target, "east"))
+        with self.assertRaises(KeyError):
+            matches_direction(origin, origin, "unknown")
+
+    def test_equal_axes_preserve_caller_policy(self):
+        from slime_engine.facing import dominant_facing
+
+        self.assertEqual(dominant_facing(2, -2, prefer_columns=True), "column_positive")
+        self.assertEqual(dominant_facing(2, -2, prefer_columns=False), "row_negative")
+        self.assertIsNone(dominant_facing(0, 0, prefer_columns=False))
