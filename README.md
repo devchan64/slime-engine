@@ -6,7 +6,7 @@ SLIME 게임과 개발 도구의 공용 ESM 및 Python 라이브러리입니다.
 
 [개체 방향과 셀 애니메이션](docs/actor-animation.md)
 [엔진 모듈 경계와 호환성 검사](docs/module-boundaries.md)
-[Python 게임 엔진의 책임과 호환성](docs/python-engine.md)
+[Python 게임 엔진의 책임과 호환성](docs/python-engine.md) · [데이터 기반 규칙 실행 경계](docs/python-engine.md#데이터-기반-규칙-실행-경계)
 [렌더러 버전 통합 관리](docs/renderer-versions.md)
 [1.1.x 전환 검토 기록](docs/renderer-unification-r1.md)
 
