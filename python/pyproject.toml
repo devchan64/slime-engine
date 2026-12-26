@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "slime-engine"
+dynamic = ["version"]
+requires-python = ">=3.10"
+description = "Grid traversal and deterministic battle calculations for SLIME"
+license = {file = "LICENSE"}
+
+[tool.setuptools]
+packages = ["slime_engine"]
+
+[tool.setuptools.dynamic]
+version = {attr = "slime_engine.__version__"}

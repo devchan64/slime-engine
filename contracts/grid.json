@@ -1,0 +1,18 @@
+{
+  "directions": [
+    {"column": 1, "row": 1, "facing": "column_positive", "mirror": [true,false,false,true]},
+    {"column": -2, "row": 1, "facing": "column_negative", "mirror": [false,true,true,false]},
+    {"column": 0, "row": 1, "facing": "row_positive", "mirror": [false,false,true,true]},
+    {"column": 0, "row": -1, "facing": "row_negative", "mirror": [true,true,false,false]}
+  ],
+  "bridges": [
+    {
+      "start": {"column": 2, "row": 1}, "end": {"column": 0, "row": 1},
+      "middle": {"column": 1, "row": 1}, "side": {"column": 1, "row": 0}
+    },
+    {
+      "start": {"column": 0, "row": 0}, "end": {"column": 0, "row": 2},
+      "middle": {"column": 0, "row": 1}, "side": {"column": 1, "row": 1}
+    }
+  ]
+}

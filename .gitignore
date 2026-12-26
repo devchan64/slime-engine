@@ -3,3 +3,7 @@ dist/
 *.tgz
 .tmp/
 releases/
+
+__pycache__/
+python/build/
+python/*.egg-info/
