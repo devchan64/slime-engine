@@ -10,6 +10,16 @@ SLIME 게임과 개발 도구의 공용 ESM 및 Python 라이브러리입니다.
 [렌더러 버전 통합 관리](docs/renderer-versions.md)
 [1.1.x 전환 검토 기록](docs/renderer-unification-r1.md)
 
+## Python 전투 이동 경로 읽기
+
+[전투 경로](python/slime_engine/battle_routes.py)의 `occupied_cells`에는 호출자가 선별한 유닛을 전달합니다. 이동 후보가 사라지면 먼저 차단 칸과 `permits_unit_step`의 판정을 확인한 뒤 `battle_routes` 안의 `step_cost`에서 첫걸음 비용을 확인합니다.
+
+이후 턴까지 탐색할 때는 `first_step_ap`와 `future_step_ap`를 함께 전달합니다. 이 모드에서 `limit`이나 `base_ap_budget`을 함께 지정하면 오류가 납니다. 경로를 순회할 때 검증이 실행되므로 [경로 테스트](python/tests/test_battle_routes.py)처럼 결과를 소비해 확인합니다.
+
+```sh
+PYTHONPATH=python python3 -m unittest discover -s python/tests -p test_battle_routes.py
+```
+
 ## 개발과 배포
 
 Node.js 22와 npm을 준비하고 저장소 루트에서 실행합니다. 이 패키지는 라이브러리이므로 단독 서버나 접속 포트가 없습니다.
