@@ -6,7 +6,7 @@ from unittest import TestCase
 from unittest.mock import Mock
 
 from slime_engine.combat import damage_risk
-from slime_engine.costs import forecast_path, roll_extra_cost, scale_amount
+from slime_engine.costs import BASIS_POINTS, forecast_path, roll_extra_cost, scale_amount
 
 
 class ForecastTests(TestCase):
@@ -31,3 +31,17 @@ class ForecastTests(TestCase):
             rule = dict(extraCost=2, extraChanceBasisPoints=chance)
             self.assertEqual(roll_extra_cost(rule, draw), expected)
         self.assertEqual(draw.call_count, 3)
+
+    def test_path_bounds_and_expectation_match_all_possible_draws(self):
+        for chance in (0, 1, 3333, 9999, 10000):
+            with self.subTest(chance=chance):
+                rule = dict(baseCost=2, extraCost=3 if chance else 0, extraChanceBasisPoints=chance)
+                fixed = dict(baseCost=1, extraCost=0, extraChanceBasisPoints=0)
+                forecast = forecast_path([fixed, rule])
+                totals = []
+                for roll in range(BASIS_POINTS):
+                    _, extra = roll_extra_cost(rule, lambda: roll)
+                    totals.append(3 + extra)
+                self.assertEqual(forecast.minimum, min(totals))
+                self.assertEqual(forecast.maximum, max(totals))
+                self.assertEqual(forecast.weighted, sum(totals))
