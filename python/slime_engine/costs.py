@@ -91,12 +91,15 @@ def attribute_limit(
 
 def maximum_ap(
     attribute_units: int, *, base_ap: int, units_per_point: int, weight_grams: int, grams_per_ap: int,
+    gain_per_point: int = 1, minimum_ap: int = 0,
 ) -> int:
-    """능력치 합계 1점당 AP 1을 얻는다. 장비 무게로 잃는 AP는 별도로 내리며 한도는 0 이상이다."""
-    if grams_per_ap <= 0:
+    """능력치 증가분과 장비 감점을 따로 내린 뒤 최종 행동력 하한을 적용한다."""
+    if type(gain_per_point) is not int or gain_per_point < 0 or type(minimum_ap) is not int or minimum_ap < 0:
+        raise ValueError("점당 증가분과 최소 행동력은 0 이상의 정수여야 합니다.")
+    if type(grams_per_ap) is not int or grams_per_ap <= 0:
         raise ValueError("AP 1당 장비 무게는 양수여야 합니다.")
-    limit = attribute_limit(attribute_units, base=base_ap, gain_per_point=1, units_per_point=units_per_point)
-    return max(0, limit - weight_grams // grams_per_ap)
+    limit = attribute_limit(attribute_units, base=base_ap, gain_per_point=gain_per_point, units_per_point=units_per_point)
+    return max(minimum_ap, limit - weight_grams // grams_per_ap)
 
 
 def recovered_ap(balance: int, maximum: int, penalty: int, *, policy: int | None) -> int:
