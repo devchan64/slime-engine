@@ -114,6 +114,10 @@ Python 1.10부터 소비자 저장소 루트에서 실행 환경의 `python -m s
 
 ## Python 1.17의 전투필드 배치
 
+`battlefield.validate_obstacle_links(data, blocked)`는 명시적 전장의 원본 배치와 지형 차단 칸을 대조한다. 장애물마다 원점을 포함한 좌표 목록이 필요하고 차단 칸마다 장애물이 정확히 하나여야 한다. 잘못된 역할과 좌표, 중복, 누락은 `ValueError`로 알린다. 등록 속성이 필요한 점유 범위와 이동 차단 속성은 발행 단계에서 검사한다.
+
+여러 배치를 검수할 때는 전장마다 `battlefield.ObstacleCoverage()`를 만든다. 유효한 좌표 집합을 `add(cells)`에 전달하면 기존 배치와 겹치는 칸을 반환하고 새 칸까지 기록한다. `missing(blocked)`는 아직 표시가 없는 차단 칸을 반환한다. 원본 좌표 한 쌍의 형식은 `battlefield.is_blocked_cell(cell)`로 확인할 수 있다.
+
 `battlefield.placement_issue(obj, footprint, blocked, blocks_movement=...)`는 한 오브젝트의 배치 오류를 `PlacementIssue`로 반환하며 정상이면 `None`을 반환한다. 점유 영역과 차단 영역은 (열, 행) 쌍의 집합이다. 역할을 생략하면 통행 장식으로 본다. 통행 장식은 차단 칸을 소유하거나 덮을 수 없다. 장애물의 `blockedCells`는 원점을 포함하고 중복 없이 실제 점유 영역과 차단 영역 양쪽에 속해야 한다. 직사각형 전체를 차단할 필요는 없다.
 
 호출자는 등록 정보와 좌표 범위를 검사하고 차단 칸의 소유권이 배치 사이에서 중복되거나 누락되지 않았는지 확인한다. `battlefield.opposing_spawns(allies, enemies, columns, rows)`는 두 진영의 좌표 집합이 겹치지 않고 180도 회전 대칭인지 판정한다. 후보 수, 중복 및 지형 통행 조건은 호출자가 검사한다.

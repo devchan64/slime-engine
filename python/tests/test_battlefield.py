@@ -3,8 +3,8 @@
 from unittest import TestCase
 
 from slime_engine.battlefield import (
-    PlacementIssue, explicit_blocked_cells, explicit_grid, opposing_spawns, placement_issue, terrain_cells,
-    validate_explicit_field, validate_ground_overrides, validate_spawns,
+    ObstacleCoverage, PlacementIssue, explicit_blocked_cells, explicit_grid, opposing_spawns, placement_issue, terrain_cells,
+    validate_explicit_field, validate_ground_overrides, validate_obstacle_links, validate_spawns,
 )
 
 
@@ -121,3 +121,22 @@ class ExplicitFieldTests(TestCase):
                 validate_explicit_field(dict(field, groundOverrides=overrides))
         with self.assertRaisesRegex(ValueError, "스폰 후보"):
             validate_explicit_field(dict(field, groundOverrides=[item]))
+
+    def test_coverage_keeps_new_cells_after_overlap_for_preview(self):
+        coverage = ObstacleCoverage()
+        self.assertEqual(coverage.add({(0, 0)}), set())
+        self.assertEqual(coverage.add({(0, 0), (1, 0)}), {(0, 0)})
+        self.assertEqual(coverage.missing({(0, 0), (1, 0), (2, 0)}), {(2, 0)})
+
+    def test_obstacle_links_without_display_catalog(self):
+        rock = dict(role="obstacle", position=dict(column=0, row=0), blockedCells=[[0, 0]])
+        blocked = {(0, 0)}
+        for objects in (
+            None, {}, [None], [], [rock, rock], [dict(rock, role="other")], [dict(rock, role="scenery")],
+            [dict(rock, position=None)], [dict(rock, position=dict(column=False, row=0))],
+            [dict(rock, blockedCells=[[0, 0], [1, 0]])], [dict(rock, blockedCells=[[0, 0], [0, 0]])],
+        ):
+            with self.subTest(objects=objects), self.assertRaises(ValueError):
+                validate_obstacle_links(dict(objects=objects), blocked)
+        validate_obstacle_links(dict(objects=[rock, dict(role="scenery")]), blocked)
+        validate_obstacle_links({}, set())

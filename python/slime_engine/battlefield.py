@@ -8,6 +8,7 @@ from .geometry import COLUMN, COLUMNS, ROW, ROWS, point
 from .spawn import SPAWNS
 from .terrain import BRIDGES
 
+OBJECTS = "objects"
 GROUND_OVERRIDES = "groundOverrides"
 TEXTURE_KEY = "textureKey"
 ROLE = "role"
@@ -71,6 +72,66 @@ class PlacementIssue(Enum):
     NOT_BLOCKED = auto()
 
 
+def is_blocked_cell(cell: object) -> bool:
+    """원본 차단 좌표는 음수가 아닌 정수 두 개를 담은 목록이다. 불리언은 허용하지 않는다."""
+    return isinstance(cell, list) and len(cell) == 2 and all(type(axis) is int and axis >= 0 for axis in cell)
+
+
+def _obstacle_links(obj: dict) -> set[Cell] | None:
+    """원점을 포함한 유일한 좌표 집합을 반환한다. 잘못된 선언을 빈 집합과 구분한다."""
+    origin = obj.get(POSITION)
+    if not isinstance(origin, dict) or type(origin.get(COLUMN)) is not int or type(origin.get(ROW)) is not int:
+        return None
+    coordinates = obj.get(BLOCKED_CELLS)
+    if not isinstance(coordinates, list) or not coordinates or not all(map(is_blocked_cell, coordinates)):
+        return None
+    cells = {(x, y) for x, y in coordinates}
+    if len(cells) != len(coordinates) or point(origin) not in cells:
+        return None
+    return cells
+
+
+class ObstacleCoverage:
+    """전장 한 개의 유효한 배치만 누적한다. 중복 경고 후에도 새 좌표는 누락으로 세지 않는다."""
+
+    def __init__(self) -> None:
+        self._claimed: set[Cell] = set()
+
+    def add(self, cells: Set[Cell]) -> set[Cell]:
+        """주어진 칸을 모두 기록하고 이전 배치와 중복된 칸을 반환한다."""
+        duplicates = self._claimed.intersection(cells)
+        self._claimed.update(cells)
+        return duplicates
+
+    def missing(self, blocked: Set[Cell]) -> set[Cell]:
+        return set(blocked) - self._claimed
+
+
+def validate_obstacle_links(data: dict, blocked: Set[Cell]) -> None:
+    """등록 속성이 없는 실행 환경에서 원본 배치와 차단 칸을 대조한다. 외형 점유 크기는 검사하지 않는다."""
+    objects = data.get(OBJECTS, [])
+    if not isinstance(objects, list):
+        raise ValueError("전투필드 배치는 목록이어야 합니다.")
+    coverage = ObstacleCoverage()
+    for obj in objects:
+        if not isinstance(obj, dict):
+            raise ValueError("전투필드 배치 형식 오류")
+        role = obj.get(ROLE, SCENERY)
+        if role == SCENERY:
+            if obj.get(BLOCKED_CELLS, []) != []:
+                raise ValueError("통행 장식에 차단 좌표를 지정할 수 없습니다.")
+            continue
+        if role != OBSTACLE:
+            raise ValueError("전투필드 배치 역할 오류")
+        cells = _obstacle_links(obj)
+        if cells is None or not cells <= blocked:
+            raise ValueError("전투필드 장애물의 차단 좌표 오류")
+        if coverage.add(cells):
+            raise ValueError("전투필드 장애물의 차단 좌표가 중복됩니다.")
+    if coverage.missing(blocked):
+        raise ValueError("장애물 표시가 없는 전투필드 차단 칸이 있습니다.")
+
+
 def placement_issue(
     obj: dict, footprint: Set[Cell], blocked: Set[Cell], *, blocks_movement: bool
 ) -> PlacementIssue | None:
@@ -86,14 +147,8 @@ def placement_issue(
     if role != OBSTACLE:
         return PlacementIssue.UNKNOWN_ROLE
 
-    if not isinstance(coordinates, list) or not coordinates:
-        return PlacementIssue.INVALID_LINKS
-    cells = set()
-    for cell in coordinates:
-        if not isinstance(cell, list) or len(cell) != 2 or any(type(axis) is not int or axis < 0 for axis in cell):
-            return PlacementIssue.INVALID_LINKS
-        cells.add(tuple(cell))
-    if len(cells) != len(coordinates) or point(obj[POSITION]) not in cells:
+    cells = _obstacle_links(obj)
+    if cells is None:
         return PlacementIssue.INVALID_LINKS
     if not cells <= footprint:
         return PlacementIssue.OUTSIDE_FOOTPRINT
