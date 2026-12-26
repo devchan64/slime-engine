@@ -1,9 +1,12 @@
 """전투 사거리, 공격 대상, 호위자와 회복 행동을 판정한다."""
 
 from collections.abc import Callable, Iterable
+from fractions import Fraction
+from typing import NamedTuple
 
 from .billboard import POSITION
 from .geometry import grid_distance, within_range
+from .health import HP_SCALE
 from .spawn import SIDE
 from .terrain import ELEVATIONS, adjacent_height_step
 
@@ -82,3 +85,38 @@ def preferred_recovery(
         return -restored(skill, target), skill[AP_COST], target[UNIT_ID], action_id
 
     return min(choices, key=rank, default=None)
+
+
+class AttackOption(NamedTuple):
+    damage: int
+    ap_cost: int
+    action_id: str
+    action: str | tuple[str, dict, dict]
+
+
+def preferred_attack(options: Iterable[AttackOption], recipient_hundredths: int) -> AttackOption | None:
+    """실제 피격자의 체력을 넘지 않는 최대 정수 피해를 고른다.
+
+    모두 초과하면 피해량을 무시한다. 동률은 AP 비용, 행동 ID, 입력 순서로 풀고
+    후보가 없으면 None을 반환한다. 공격을 실행하거나 피해를 추첨하지 않는다.
+    """
+    def rank(option: AttackOption) -> tuple[bool, int, int, str]:
+        exceeds_hp = option.damage * HP_SCALE > recipient_hundredths
+        return exceeds_hp, 0 if exceeds_hp else -option.damage, option.ap_cost, option.action_id
+
+    return min(options, key=rank, default=None)
+
+
+class SkillTarget(NamedTuple):
+    unit: dict
+    steps: int
+    priority: Fraction | int = 0
+
+
+def preferred_skill_target(candidates: Iterable[SkillTarget]) -> dict | None:
+    """사용 가능한 대상 중 우선순위 값, 거리, ID가 작은 순서로 고른다. 빈 입력은 None이다."""
+    def rank(candidate: SkillTarget) -> tuple[Fraction | int, int, str]:
+        return candidate.priority, candidate.steps, candidate.unit[UNIT_ID]
+
+    selected = min(candidates, key=rank, default=None)
+    return selected.unit if selected is not None else None
