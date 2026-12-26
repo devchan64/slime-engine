@@ -5,9 +5,13 @@ from enum import Enum, auto
 from types import MappingProxyType
 
 from .billboard import POSITION
-from .geometry import COLUMN, COLUMNS, ROW, ROWS, point
+from .bridges import validate_bridge_bounds
+from .geometry import COLUMN, COLUMNS, END, ROW, ROWS, START, cardinal_step, point
 from .spawn import SPAWNS
-from .terrain import BRIDGES
+from .terrain import (
+    BRIDGES, ELEVATION, ELEVATIONS, HEIGHT_MOVEMENT, MOVEMENT_VERSION, contains, elevation_grid,
+    enumerate_bridge_cells, grid_height, is_bridge_span, permits_bridge_edge, permits_elevation_change,
+)
 
 OBJECTS = "objects"
 GROUND_OVERRIDES = "groundOverrides"
@@ -17,12 +21,14 @@ SCENERY = "scenery"
 OBSTACLE = "obstacle"
 BLOCKED_CELLS = "blockedCells"
 TERRAIN = "terrain"
+TILES = "tiles"
+ROAD = "road"
 OBSTACLE_LAYOUT = "obstacleLayout"
 MIN_SPAWN_CANDIDATES = 4
 EXPLICIT_LAYOUT = "explicit"
 # 이동 비용 원장의 타일 ID다. 과거 저장 전투의 수면 코드도 유지한다.
 MOVEMENT_TILES = MappingProxyType({
-    "g": "grass", "d": "dew", "f": "flowers", "p": "road", "r": "boulder", "t": "wall",
+    "g": "grass", "d": "dew", "f": "flowers", "p": ROAD, "r": "boulder", "t": "wall",
     "w": "water", "a": "ash", "b": "boulder", "v": "gravel", "l": "leaf-litter", "m": "moss",
     "u": "mud", "c": "paving", "e": "reed-bed", "s": "stone", "y": "wall", "x": "wall",
     "h": "shallow-water", "q": "deep-water", "k": "cactus", "R": "dry-soil-branches",
@@ -46,6 +52,44 @@ def terrain_cells(rows: Iterable[Iterable[str]]) -> Iterator[tuple[int, int, str
     for y, row in enumerate(rows):
         for x, tile in enumerate(row):
             yield x, y, tile
+
+
+def movement_surface(data: dict) -> dict:
+    """저장 전투용 타일·고도 사본을 만든다. 과거 교량의 양 끝은 원래 지형을 유지한다."""
+    terrain = data[TERRAIN]
+    rows = data.get(ROWS, len(terrain))
+    columns = data.get(COLUMNS, len(terrain[0]) if terrain else 0)
+    _validate_dimensions(terrain, columns, rows)
+    tiles = [[MOVEMENT_TILES[code] for code in line] for line in terrain]
+    heights = elevation_grid(data, columns, rows)
+    bridges = []
+    for bridge in data.get(BRIDGES, []):
+        start, end = bridge[START], bridge[END]
+        validate_bridge_bounds(start, end, columns, rows)
+        if not is_bridge_span(point(start), point(end), require_deck=False):
+            raise ValueError("교량의 시작점과 끝점을 확인하세요.")
+        cells = enumerate_bridge_cells(bridge)
+        bridges.append(cells)
+        for cell in cells[1:-1]:
+            x, y = point(cell)
+            tiles[y][x] = ROAD
+            heights[y][x] = bridge[ELEVATION]
+    return {TILES: tiles, BRIDGES: bridges, ELEVATIONS: heights}
+
+
+def permits_battle_step(board: dict, start: dict, end: dict) -> bool:
+    """상판을 반영한 전장에서 한 칸의 지형만 검사한다. 유닛 점유와 비용은 호출자가 판정한다."""
+    if cardinal_step(start, end) is None or not contains(board, start) or not contains(board, end):
+        return False
+    for cells in board.get(BRIDGES, []):
+        if not permits_bridge_edge(start, end, cells):
+            return False
+    # 저장 전투는 버전이 없으면 높이차, 명시된 다른 버전은 경사로를 사용한다.
+    version = board.get(MOVEMENT_VERSION, HEIGHT_MOVEMENT)
+    return permits_elevation_change(
+        board, start, end, height_at=grid_height,
+        use_ramps=version != HEIGHT_MOVEMENT, coordinates_only=False,
+    )
 
 
 def explicit_blocked_cells(terrain: list[str], columns: int, rows: int) -> set[Cell]:
@@ -236,3 +280,13 @@ def validate_explicit_field(
     validate_ground_overrides(data, columns, rows, allowed_textures=allowed_textures)
     validate_spawns(data, columns, rows, blocked)
     return columns, rows, blocked
+
+
+def explicit_movement_grid(
+    data: dict, *, allowed_textures: Set[str] | None = None, check_links: bool = False,
+) -> tuple[int, int, set[Cell], list[list[int]]]:
+    """발행·편집용 격자와 정수 고도표를 반환한다. 연결을 직접 검사할 때만 고도보다 먼저 확인한다."""
+    columns, rows, blocked = validate_explicit_field(data, allowed_textures=allowed_textures)
+    if check_links:
+        validate_obstacle_links(data, blocked)
+    return columns, rows, blocked, elevation_grid(data, columns, rows)

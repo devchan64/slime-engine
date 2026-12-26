@@ -140,6 +140,10 @@ Python 1.10부터 소비자 저장소 루트에서 실행 환경의 `python -m s
 
 `battlefield.validate_explicit_field(data)`는 명시적 전장의 격자, 지면 외형, 스폰 후보를 차례로 검사하고 격자 검사와 같은 결과를 반환한다. 실패하면 첫 오류를 `ValueError`로 알린다. 배치물 점유는 별도로 검사한다.
 
+`battlefield.explicit_movement_grid(data)`는 같은 검사 후 정수 고도표 사본을 네 번째 결과로 반환한다. 팔레트처럼 장애물 연결을 고도보다 먼저 검사하는 경우 `check_links=True`를 사용한다.
+
+`battlefield.movement_surface(data)`는 저장 전투용 tiles, bridges, elevations 사본을 만든다. 과거 수면과 상판 없는 짧은 교량도 지원한다. 크기 불일치와 범위 밖 교량은 거부한다. 크기를 포함한 전장에 `battlefield.permits_battle_step(board, start, end)`를 적용하면 상하좌우 한 칸의 경계·교량·고도를 검사한다. 버전 생략과 버전 2는 한 단계까지 허용하며 다른 버전은 높이가 다르면 경사로가 필요하다. 비용과 유닛 점유는 호출자가 검사한다.
+
 `battlefield.validate_ground_overrides(data, columns, rows)`는 생략 가능한 `groundOverrides` 목록에서 빈 문자열이 아닌 `textureKey`와 격자 안의 중복 없는 정수 좌표 `position`을 확인한다. 두 함수 모두 `allowed_textures`를 지정하면 해당 집합에 있는 외형만 허용한다.
 
 `battlefield.explicit_grid(data)`는 원본 문서의 크기, 명시적 장애물 배치 방식, 교량 금지, 지형 코드를 순서대로 확인한다. 결과는 열 수, 행 수, 차단 칸 집합이다. 이 값을 `battlefield.validate_spawns(data, *grid)`에 전달하면 진영마다 네 개 이상의 서로 다른 정수 좌표가 있는지, 경계 안에서 양 진영이 겹치지 않고 180도 대칭이며 차단 칸을 피하는지 확인한다.

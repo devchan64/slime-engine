@@ -3,6 +3,7 @@
 from unittest import TestCase
 
 from slime_engine.battlefield import (
+    explicit_movement_grid, movement_surface, permits_battle_step,
     ObstacleCoverage, PlacementIssue, explicit_blocked_cells, explicit_grid, opposing_spawns, placement_issue, terrain_cells,
     validate_explicit_field, validate_ground_overrides, validate_obstacle_links, validate_spawns,
 )
@@ -69,6 +70,16 @@ class ExplicitFieldTests(TestCase):
             allySpawns=[[0, 0], [1, 0], [0, 1], [1, 1]],
             enemySpawns=[[3, 2], [2, 2], [3, 1], [2, 1]],
         )
+
+    def test_explicit_grid_normalizes_independent_height_rows(self):
+        data = dict(self.field, elevations=["0123"] * 3)
+        columns, rows, blocked, heights = explicit_movement_grid(data)
+        self.assertEqual((columns, rows, blocked), explicit_grid(data))
+        heights[0][0] = 9
+        self.assertEqual(heights[1], [0, 1, 2, 3])
+        self.assertEqual(data["elevations"][0], "0123")
+        with self.assertRaises(ValueError):
+            explicit_movement_grid(dict(data, elevations=["0"]))
 
     def test_layout_checks_follow_dimensions_and_precede_codes(self):
         self.assertEqual(explicit_grid(self.field), (4, 3, {(2, 0)}))
@@ -152,3 +163,28 @@ class TerrainCodeTests(TestCase):
         self.assertEqual([MOVEMENT_TILES[c] for c in "rtyeRwhq"], [
             "boulder", "wall", "wall", "reed-bed", "dry-soil-branches", "water", "shallow-water", "deep-water",
         ])
+
+
+class BattleMovementTests(TestCase):
+    def test_deck_is_walkable_only_along_bridge(self):
+        left, right = dict(column=0, row=0), dict(column=2, row=0)
+        middle, side = dict(column=1, row=0), dict(column=1, row=1)
+        source = dict(terrain=["gwg", "ggg"], elevations=["103", "222"],
+                      bridges=[dict(start=right, end=left, elevation=2)])
+        board = dict(movement_surface(source), columns=3, rows=2)
+        self.assertEqual(board["tiles"][0], ["grass", "road", "grass"])
+        self.assertEqual(board["elevations"][0], [1, 2, 3])
+        self.assertEqual(source["elevations"][0], "103")
+        self.assertTrue(permits_battle_step(board, left, middle))
+        self.assertFalse(permits_battle_step(board, side, middle))
+        self.assertFalse(permits_battle_step(board, middle, side))
+        self.assertFalse(permits_battle_step(board, dict(column=-1, row=0), left))
+        board["terrainMovementVersion"] = 1
+        self.assertFalse(permits_battle_step(board, left, middle))
+
+    def test_invalid_dimensions_and_negative_bridge_rejected_before_indexing(self):
+        with self.assertRaises(ValueError):
+            movement_surface(dict(terrain=["gg", "g"]))
+        bridge = dict(start=dict(column=-2, row=0), end=dict(column=0, row=0), elevation=2)
+        with self.assertRaisesRegex(ValueError, "범위"):
+            movement_surface(dict(terrain=["gg"], bridges=[bridge]))
