@@ -193,3 +193,9 @@ Python 1.10부터 소비자 저장소 루트에서 실행 환경의 `python -m s
 ## Python 1.35의 호위 판정
 
 `targeting.intercepting_guard(units, target, battlefield)`는 공격 가능한 대상의 `protectedById`와 호위자의 `protectingId`가 서로를 가리키면 생존한 같은 진영의 호위자를 찾는다. `guard_adjacent`는 두 기준 칸이 상하좌우로 붙어 있고 고도 차가 1 이하인지 검사한다. 조건을 만족하면 원래 호위자 객체를, 아니면 `None`을 반환한다. 호출자는 유효한 좌표와 고도표를 제공하고 연결 해제와 방어 배율을 결정한다. 사거리와 거리별 위력은 원래 대상 기준으로 계산한다.
+
+## Python 1.36의 명중 피해와 추첨 범위
+
+`combat.resolve_hit_damage`는 기본적으로 정수 공격력과 방어력을 받는다. 공격 원본이 0.01점 단위이면 `attack_units_per_point=100`을 지정한다. 단위 수가 0 이하이면 ValueError가 발생한다. 공격과 방어 비율은 각각 1만분율이며 생략하면 100%다. 방어 배수를 먼저 곱하고, 공격과 방어를 각각 정수로 내린 뒤 차감한다. 방어 태세 적용 후에도 최소 피해를 보장한다. 스킬별 원본 값과 비율, 호위 배수는 호출자가 선택한다.
+
+`combat.damage_bounds(maximum, randomized)`는 양의 피해 상한을 받아 추첨할 때는 1부터 상한까지, 고정일 때는 상한 하나만 반환한다. 미리보기와 `simulation.damage_roll`은 같은 범위를 사용하고 실제 추첨만 시드와 순번을 읽는다.

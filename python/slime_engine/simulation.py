@@ -3,9 +3,12 @@
 from hashlib import sha256
 from random import Random
 
+from .combat import damage_bounds
+
 
 def damage_roll(seed: str, counter: int, maximum: int) -> int:
-    return Random(f"{seed}:{counter}").randint(1, maximum)
+    bounds = damage_bounds(maximum, randomized=True)
+    return Random(f"{seed}:{counter}").randint(bounds.minimum, bounds.maximum)
 
 
 def movement_roll(seed: str, counter: int, scale: int) -> tuple[int, int]:

@@ -5,9 +5,34 @@ from itertools import accumulate
 from math import prod
 from typing import NamedTuple
 
-def resolve_hit_damage(attack, defense, guarding, *, minimum_damage, guard_divisor):
+from .costs import BASIS_POINTS, scale_amount
+
+
+def resolve_hit_damage(
+    attack: int, defense: int, guarding: bool, *,
+    minimum_damage: int, guard_divisor: int,
+    attack_units_per_point: int = 1, attack_basis_points: int = BASIS_POINTS,
+    defense_multiplier: int = 1, defense_basis_points: int = BASIS_POINTS,
+) -> int:
+    """공격 원본과 정수 방어력에 각각 배율을 적용하고 따로 내린 뒤 차감한다.
+
+    공격 원본이 0.01점 단위이면 attack_units_per_point에 100을 준다.
+    호위 배수는 방어 비율을 내리기 전에, 방어 태세는 차감 후에 적용한다.
+    """
+    attack = scale_amount(attack, attack_basis_points, units_per_point=attack_units_per_point)
+    defense = scale_amount(defense * defense_multiplier, defense_basis_points)
     damage = max(minimum_damage, attack - defense)
     return max(minimum_damage, damage // guard_divisor) if guarding else damage
+
+
+class DamageBounds(NamedTuple):
+    minimum: int
+    maximum: int
+
+
+def damage_bounds(maximum: int, randomized: bool) -> DamageBounds:
+    """양의 피해 상한에서 추첨 없이 양 끝을 포함한 범위를 반환한다."""
+    return DamageBounds(1 if randomized else maximum, maximum)
 
 
 class Risk(NamedTuple):

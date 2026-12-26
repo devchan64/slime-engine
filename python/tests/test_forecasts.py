@@ -5,7 +5,7 @@ from itertools import product
 from unittest import TestCase
 from unittest.mock import Mock
 
-from slime_engine.combat import damage_risk
+from slime_engine.combat import damage_bounds, damage_risk, resolve_hit_damage
 from slime_engine.costs import BASIS_POINTS, forecast_path, roll_extra_cost, scale_amount
 
 
@@ -45,3 +45,27 @@ class ForecastTests(TestCase):
                 self.assertEqual(forecast.minimum, min(totals))
                 self.assertEqual(forecast.maximum, max(totals))
                 self.assertEqual(forecast.weighted, sum(totals))
+
+
+class HitDamageTests(TestCase):
+    def test_floor_each_scaled_value_before_subtraction_and_guard(self):
+        # 공격 13.98 × 1.5 → 20, 방어 3 × 2 × 0.5 → 3
+        for guarding, expected in ((False, 17), (True, 8)):
+            self.assertEqual(resolve_hit_damage(
+                1398, 3, guarding, minimum_damage=1, guard_divisor=2,
+                attack_units_per_point=100, attack_basis_points=15000,
+                defense_multiplier=2, defense_basis_points=5000,
+            ), expected)
+
+    def test_independent_rounding_and_custom_minimum(self):
+        self.assertEqual(resolve_hit_damage(
+            10, 3, False, minimum_damage=1, guard_divisor=2, defense_basis_points=5000,
+        ), 9)
+        self.assertEqual(resolve_hit_damage(4, 3, True, minimum_damage=3, guard_divisor=2), 3)
+        with self.assertRaises(ValueError):
+            resolve_hit_damage(4, 3, False, minimum_damage=1, guard_divisor=2, attack_units_per_point=0)
+
+    def test_fixed_and_random_damage_bounds(self):
+        self.assertEqual(damage_bounds(7, False), (7, 7))
+        self.assertEqual(damage_bounds(7, True), (1, 7))
+        self.assertEqual(damage_bounds(1, True), (1, 1))
