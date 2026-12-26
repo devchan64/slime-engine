@@ -105,3 +105,9 @@ Python 1.10부터 소비자 저장소 루트에서 실행 환경의 `python -m s
 `billboard.contact_offsets(properties)`는 점유 원점에서 이미지 아랫변 중심까지의 (열, 행) 이동량을 타일 단위로 반환한다. `tile-intersection`은 수동 이동 전의 교차점도 첫 항목으로 반환한다. 점유 폭과 높이를 생략하면 각각 한 칸이다. `tile-bottom-center`는 아랫변 중심만 반환한다. 두 방식 모두 유한한 `anchorX`, `anchorY`가 필요하며 누락 시 `KeyError`가 발생한다. 그 밖의 방식은 빈 튜플을 반환한다.
 
 `billboard.contact_cells((column, row), properties)`는 이 점들이 닿는 칸의 집합을 반환한다. 반정수 경계에서 10⁻⁸칸 이내이면 양쪽을 포함하고 교차점에서는 네 칸을 포함한다. 맵 밖 좌표도 유지한다. 호출자는 기본 점유 직사각형과 합쳐 경계와 고도를 확인한다. 이동 차단에는 기본 점유 영역만 사용한다.
+
+## Python 1.16의 빌보드 표시와 이동 차단
+
+`billboard.display_record(obj, shared)`는 원본 위에 공용 속성을 덮어쓴 얕은 사본을 반환한다. 차단 설정이 양쪽에 없으면 기본값은 False다. 공용 앵커 방식이 `tile-intersection` 또는 `tile-bottom-center`일 때만 공용 `anchorY`로 표시 방향을 결정한다. 0.5 미만은 `top`, 그 외는 `bottom`이고 값이 빠지면 `KeyError`가 발생한다. 다른 방식은 기존 방향을 유지한다.
+
+`billboard.blocked_cells(obj, properties)`는 차단이 설정된 경우 원본 오브젝트의 위치에서 유효 속성의 폭과 높이만큼 열 우선으로 칸을 생성한다. 속성이 이미 적용된 레코드는 두 번째 인자를 생략한다. 차단하지 않으면 위치와 크기를 읽지 않는다. 호출자는 차단 여부와 크기를 검증하고 맵별 통로 규칙을 적용한다.
