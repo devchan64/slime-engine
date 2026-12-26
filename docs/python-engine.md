@@ -76,6 +76,10 @@ Python 1.10부터 소비자 저장소 루트에서 실행 환경의 `python -m s
 
 ## Python 1.5의 경로 선택
 
+`battle_routes.occupied_cells(board, obstacles, units)`는 지정한 장애물과 유닛의 점유 칸을 합친다. 이동자와 제외할 유닛은 호출자가 걸러낸다. 같은 집합을 `battle_routes.battle_routes(board, actor, blocked)`와 `battle_routes.advance_unit(board, actor, direction, steps, blocked)`에 전달하면 자발적 이동과 강제 이동이 같은 지형·체급 제한을 적용한다. 강제 이동은 비용표를 읽지 않는다.
+
+경로의 limit은 걸음 수다. 기대 비용과 보수적 최대 비용은 모두 1 AP당 10,000 단위로 비교하며 저장 비용표가 없는 전투는 한 칸당 1 AP로 탐색한다. 비용표가 있으면 `battle_routes.forecast_route(board, path)`와 `battle_routes.cost_at(board, pos)`가 같은 목적지 규칙을 읽는다. 최소·최대 비용은 AP 단위이며 기대 비용은 10,000배 정수다. 추첨과 잔액 변경은 호출자가 담당한다.
+
 `weighted_routes`는 비용이 높아도 걸음 수가 적은 후보를 계속 탐색한다. `first_arrivals`는 이 결과에서 출발점을 제외하고 각 목적지에 처음 도착한 경로를 한 번씩 반환한다. `path_cells`는 경로의 좌표 쌍을 이동 순서대로 복사한다.
 
 `best_approach`는 비용순 경로, 반복 조회할 수 있는 대상과 거리 구간, 위치와 우선순위를 읽는 함수를 받는다. 최소 비용이 같을 때만 대상 우선순위를 비교한다. 성공하면 비용·우선순위·첫 이동 칸·대상을 반환한다. 이미 사거리 안이면 첫 칸이 None이고 접근할 수 없으면 반환값이 None이다. 실제 비용 정책과 우선순위 기준은 서버가 정한다.
