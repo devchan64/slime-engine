@@ -3,7 +3,7 @@
 from unittest import TestCase
 
 from slime_engine.terrain import (
-    ElevationGridError, elevation_grid, grid_height, permits_elevation_change, surface_height,
+    ElevationGridError, elevation_grid, field_elevations, grid_height, permits_elevation_change, surface_height,
 )
 
 
@@ -24,6 +24,23 @@ class ElevationTests(TestCase):
                 elevation_grid(dict(elevations=rows), 2, 1)
         with self.assertRaises(ElevationGridError):
             elevation_grid({}, True, 1)
+
+    def test_field_source_accepts_uniform_digit_rows_or_integer_rows(self):
+        field = dict(columns=2, rows=2, terrainMovementVersion=2)
+        for heights, expected in [(["01", "29"], [[0, 1], [2, 9]]), ([[0, 10], [19, 20]], [[0, 10], [19, 20]])]:
+            result = field_elevations(dict(field, elevations=heights))
+            self.assertEqual(result, expected)
+            self.assertIsNot(result[0], heights[0])
+
+    def test_field_source_rejects_lossy_conversion_and_retired_links(self):
+        field = dict(columns=1, rows=2, terrainMovementVersion=2, elevations=["0", "1"])
+        for heights in (None, ["0", [1]], ["0", "１"], ["0"], [[0], [21]], [[-1], [0]],
+                        [[True], [0]], [[0], ["1"]], [[0], [1.0]]):
+            with self.subTest(heights=heights), self.assertRaises(ElevationGridError):
+                field_elevations(dict(field, elevations=heights))
+        for change in (dict(terrainMovementVersion=1), dict(ramps=[{}]), dict(elevationTiles=[{}])):
+            with self.subTest(change=change), self.assertRaises(ElevationGridError):
+                field_elevations(dict(field, **change))
 
     def test_height_limit_is_symmetric_and_ignores_ramps(self):
         start, end = dict(column=0, row=0), dict(column=1, row=0)

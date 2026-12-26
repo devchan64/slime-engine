@@ -10,6 +10,11 @@ BRIDGES = "bridges"
 ELEVATION = "elevation"
 ELEVATIONS = "elevations"
 RAMPS = "ramps"
+MOVEMENT_VERSION = "terrainMovementVersion"
+HEIGHT_MOVEMENT = 2
+RAMP_MOVEMENT = 1
+ELEVATION_TILES = "elevationTiles"
+MAX_MAP_ELEVATION = 20
 
 
 class ElevationGridError(ValueError):
@@ -48,7 +53,37 @@ def elevation_grid(data: dict, columns: int, rows: int) -> list[list[int]]:
         return [[0] * columns for _ in range(rows)]
     heights = data[ELEVATIONS]
     validate_elevation_shape(heights, columns, rows)
+    return _integer_rows(heights)
+
+
+def _integer_rows(heights: list) -> list[list[int]]:
     return [[elevation_value(value) for value in row] for row in heights]
+
+
+def is_map_elevation(value: object) -> bool:
+    """편집 셀과 숫자 행의 원본 고도는 문자열 변환 없이 판정한다."""
+    return type(value) is int and 0 <= value <= MAX_MAP_ELEVATION
+
+
+def field_elevations(data: dict) -> list[list[int]]:
+    """이동 버전 2 야외 원본만 읽는다. 모두 검사한 뒤 독립된 정수 행을 반환한다."""
+    heights = data.get(ELEVATIONS)
+    columns, rows = data.get(COLUMNS), data.get(ROWS)
+    validate_elevation_shape(heights, columns, rows)
+    if all(isinstance(row, str) for row in heights):
+        if any(not row.isascii() or not row.isdecimal() for row in heights):
+            raise ElevationGridError("기존 고도 문자열은 0~9만 허용합니다. 10~20은 정수 배열을 사용하세요.")
+    elif all(isinstance(row, list) for row in heights):
+        if any(not is_map_elevation(value) for row in heights for value in row):
+            raise ElevationGridError("필드 고도는 0~20 정수여야 합니다.")
+    else:
+        raise ElevationGridError("고도 행은 문자열 또는 정수 배열로 통일해야 합니다.")
+
+    if data.get(MOVEMENT_VERSION) != HEIGHT_MOVEMENT:
+        raise ElevationGridError("맵 검수 원본은 지형 이동 버전 2여야 합니다.")
+    if data.get(ELEVATION_TILES) or data.get(RAMPS):
+        raise ElevationGridError("맵 검수 원본은 폐기된 계단·경사로 연결을 허용하지 않습니다.")
+    return _integer_rows(heights)
 
 
 def contains(surface: dict, cell: dict) -> bool:
