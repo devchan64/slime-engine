@@ -1,9 +1,10 @@
 """진영별 시작 칸을 중복 없이 추첨한다."""
 
 from copy import deepcopy
+from functools import lru_cache
 from random import SystemRandom
 
-from .geometry import point
+from .geometry import COLUMNS, ROWS, point
 
 BATTLE_POSITION_RANDOMIZER = SystemRandom()
 SPAWNS = {"ally": "allySpawns", "enemy": "enemySpawns"}
@@ -27,3 +28,37 @@ def select_battle_positions(current_field_definition, current_ally_count, curren
             raise ValueError("양 진영의 시작 가능 타일이 겹칩니다.")
         occupied.update(cells)
     return selected
+
+
+def find_placement(items: list, blocked: set, candidates, footprint) -> tuple | None:
+    """입력 순서대로 첫 완전 배치를 찾는다. 실패하면 None, 빈 편성이면 빈 튜플을 반환한다.
+
+    candidates(item)은 선호 순서대로 후보를 제공하고 footprint(item, position)은
+    점유 좌표 집합을 반환한다. 같은 상태를 재사용하므로 두 함수는 입력을 변경하지 않는다.
+    """
+    @lru_cache(maxsize=None)
+    def place(index, taken):
+        if index == len(items):
+            return ()
+        item = items[index]
+        for position in candidates(item):
+            cells = footprint(item, position)
+            if cells & taken:
+                continue
+            rest = place(index + 1, taken | cells)
+            if rest is not None:
+                return (position, *rest)
+        return None
+
+    return place(0, frozenset(blocked))
+
+
+def blocked_anchors(board: dict, blocked: set, footprint) -> list[dict]:
+    """점유 영역이 차단 셀과 하나라도 겹치는 기준점을 행 우선으로 반환한다."""
+    result = []
+    for row in range(board[ROWS]):
+        for column in range(board[COLUMNS]):
+            position = dict(column=column, row=row)
+            if footprint(position) & blocked:
+                result.append(position)
+    return result
