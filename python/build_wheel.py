@@ -12,6 +12,7 @@ from zipfile import ZipFile
 from slime_engine import __version__
 
 ROOT = Path(__file__).resolve().parent
+VERIFY_INSTALL = "slime_engine.verify_install"
 PACKAGE = "slime_engine"
 LICENSE = "LICENSE"
 PROJECT = "pyproject.toml"
@@ -48,8 +49,11 @@ def verify(wheel: Path) -> None:
     environment = wheel.parent / ENVIRONMENT
     subprocess.run([sys.executable, "-m", "venv", environment], check=True)
     python = environment / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    digest = sha256(wheel.read_bytes()).hexdigest()
+    (wheel.parent / CHECKSUMS).write_text(f"{digest}  {wheel.name}\n", encoding="ascii")
     for args in (
         ["pip", "install", "--no-index", "--no-deps", wheel],
+        [VERIFY_INSTALL, wheel.parent],
         ["unittest", "discover", "-s", TESTS],
     ):
         subprocess.run([python, "-I", "-m", *args], cwd=environment, env=BUILD_ENV, check=True)
@@ -61,11 +65,10 @@ def main() -> None:
         verify(wheel)
         OUTPUT.mkdir(exist_ok=True)
         target = OUTPUT / WHEEL
-        digest = sha256(wheel.read_bytes()).hexdigest()
         if target.exists() and target.read_bytes() != wheel.read_bytes():
             raise ValueError("같은 버전의 다른 Wheel이 있습니다. 버전을 확인하세요.")
         copyfile(wheel, target)
-        (OUTPUT / CHECKSUMS).write_text(f"{digest}  {WHEEL}\n", encoding="ascii")
+        copyfile(wheel.parent / CHECKSUMS, OUTPUT / CHECKSUMS)
         print(target)
 
 
