@@ -100,6 +100,30 @@ def scale_amount_nearest(amount: int, basis_points: int) -> int:
     return (amount * basis_points + BASIS_POINTS // 2) // BASIS_POINTS
 
 
+def scale_amount_up(amount: int, *, numerator: int, denominator: int) -> int:
+    """정수 금액에 분수 배율을 곱한 뒤 한 번만 올린다. 분모는 양수여야 한다."""
+    if denominator <= 0:
+        raise ValueError("비용 배율의 분모는 양수여야 합니다.")
+    return -(-amount * numerator // denominator)
+
+
+def relative_rates(
+    counts: dict[str, int], *, base: int, minimum: int, maximum: int,
+) -> dict[str, int]:
+    """평균 대비 집계량에 기준 배율을 적용한다. 총합이 0이면 모든 항목에 기준값을 쓴다."""
+    total = sum(counts.values())
+    if not total:
+        return dict.fromkeys(counts, base)
+
+    rates = {}
+    for key, count in counts.items():
+        # 평균을 먼저 반올림하면 작은 집계에서 배율이 달라진다. 정확히 절반이면 올린다.
+        numerator = base * count * len(counts)
+        rounded = (2 * numerator + total) // (2 * total)
+        rates[key] = max(minimum, min(maximum, rounded))
+    return rates
+
+
 def _validate_growth_divisor(divisor: int) -> None:
     if type(divisor) is not int or divisor <= 0:
         raise ValueError("성장 비용의 제수는 양의 정수여야 합니다.")
