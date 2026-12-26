@@ -93,3 +93,9 @@ Python 1.10부터 소비자 저장소 루트에서 실행 환경의 `python -m s
 `terrain.is_bridge_span(start, end, require_deck=...)`은 (열, 행) 정수 쌍 두 개를 받아 셀을 생성하지 않고 직선 구간을 판정한다. 같은 점과 대각선은 항상 거부한다. 인접한 두 칸은 `require_deck=False`일 때만 허용한다. 호출자가 맵 경계를 확인한 뒤 `enumerate_bridge_cells`로 양 끝을 포함한 셀을 얻는다.
 
 `terrain.validate_bridge_clearance(ground_height, deck_height, endpoint=...)`는 지면과 상판의 정수 고도를 비교한다. 양 끝에서는 차이가 한 단계 이내여야 하며, 중간 칸에서는 지면이 상판보다 낮아야 한다. 통과하면 `None`을 반환하고 위반하면 `ValueError`를 발생시킨다. 높이 격자의 형식, 교량 ID와 좌표의 중복은 호출자가 검사한다.
+
+## Python 1.14의 통행 영역
+
+`terrain.reachable_cells(start, columns, rows, blocked, elevations=...)`는 시작점에서 상하좌우로 이동할 수 있는 모든 칸을 시작점 포함 (열, 행) 쌍의 집합으로 반환한다. 차단된 칸은 제외하며, 인접한 두 칸의 높이 차가 한 단계 이하여야 한다. 높이 차가 큰 변 옆의 칸도 다른 방향에서 우회해 들어갈 수 있다. 고도표를 생략하면 평지로 처리한다.
+
+시작점이 경계를 벗어나거나 차단되면 `ValueError`가 발생한다. 호출자는 고도표의 행·열과 정수 값을 검증하고 건물·장식 등의 점유를 차단 집합에 반영한다. 출구 연결과 고립된 공간의 허용 여부는 편집기가 판단한다.

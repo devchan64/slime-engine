@@ -1,8 +1,10 @@
 """격자와 교량의 이동 경계. 맵별 비용·점유·버전 선택은 호출자가 담당한다."""
 
-from collections.abc import Callable
+from collections import deque
+from collections.abc import Callable, Sequence, Set
 
-from .geometry import BLOCKED, COLUMN, COLUMNS, END, ROW, ROWS, START, distance, grid_distance, point
+from .facing import FACING_VECTORS
+from .geometry import bounded_neighbors, BLOCKED, COLUMN, COLUMNS, END, ROW, ROWS, START, distance, grid_distance, point
 
 BRIDGES = "bridges"
 ELEVATION = "elevation"
@@ -79,6 +81,38 @@ def surface_height(terrain: dict, pos: dict) -> int:
 
 def _within_one_level(first: int, second: int) -> bool:
     return abs(first - second) <= 1
+
+
+def reachable_cells(
+    start: tuple[int, int],
+    columns: int,
+    rows: int,
+    blocked: Set[tuple[int, int]],
+    *,
+    elevations: Sequence[Sequence[int]] | None = None,
+) -> set[tuple[int, int]]:
+    """시작점을 포함해 상하좌우로 연결된 칸을 반환한다. 고도표가 없으면 평지로 본다.
+
+    시작점은 경계 안의 통행 가능한 칸이어야 한다. 고도표의 크기와 값은 호출자가 검증한다.
+    """
+    column, row = start
+    if not (0 <= column < columns and 0 <= row < rows) or start in blocked:
+        raise ValueError("출발점은 통행 가능한 칸이어야 합니다.")
+
+    reached = {start}
+    pending = deque([start])
+    while pending:
+        current = pending.popleft()
+        x, y = current
+        for _, neighbor in bounded_neighbors(current, columns, rows, FACING_VECTORS):
+            if neighbor in blocked or neighbor in reached:
+                continue
+            nx, ny = neighbor
+            if elevations is not None and not _within_one_level(elevations[y][x], elevations[ny][nx]):
+                continue
+            reached.add(neighbor)
+            pending.append(neighbor)
+    return reached
 
 
 def validate_bridge_clearance(ground_height: int, deck_height: int, *, endpoint: bool) -> None:
