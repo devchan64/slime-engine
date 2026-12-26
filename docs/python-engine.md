@@ -37,7 +37,9 @@ python3 -m venv .venv
 .venv/bin/python python/build_wheel.py
 ```
 
-Python 3.10 이상과 venv가 필요하다. 빌드 도구를 준비한 뒤에는 외부 인덱스 없이 Wheel을 만들고 빈 환경에 설치해 테스트한다. 하위 패키지를 포함한 전체 Python 파일의 경로와 내용을 원본과 대조한다. 출력은 `python/dist/`에 저장한다. 서버와 에셋 서비스의 `vendor/`에는 검증한 Wheel과 SHA256SUMS만 반영하고 이전 버전 파일은 제거한다. 각 소비자의 requirements.txt에 해당 파일을 지정한다. 일반 Python 소비자는 Wheel을 pip로 설치한다. 엔진 저장소와 서버 저장소는 각각 독립적으로 테스트할 수 있다.
+Python 3.10 이상과 venv가 필요하다. 빌드 도구를 준비한 뒤에는 외부 인덱스 없이 Wheel을 만들고 빈 환경에 설치해 테스트한다. 하위 패키지를 포함한 전체 Python 파일의 경로와 내용을 원본과 대조한다. 출력은 `python/dist/`에 저장한다. 소비 저장소의 `vendor/`에는 검증한 Wheel, SHA256SUMS, 독립 실행 도구 `engine_distribution.py`를 함께 반영하고 이전 버전 파일은 제거한다. 각 소비자의 requirements.txt에 해당 파일을 지정한다. 일반 Python 소비자는 Wheel을 pip로 설치한다. 엔진 저장소와 서버 저장소는 각각 독립적으로 테스트할 수 있다.
+
+소비 저장소 루트에서 설치 전에 `python3 -I -S -B vendor/engine_distribution.py requirements.txt`로 파일명과 체크섬, 설치 경로를 확인한다. 설치 목록이 하위 디렉터리에 있으면 그 경로를 지정한다. Linux 가상환경에서 일반 설치 후 같은 명령을 해당 환경의 Python으로 실행하며 `--repair`를 붙이면 같은 버전의 손상·누락 소스만 로컬 Wheel에서 한 번 재설치한다. 추가 소스나 중복 설치 기록은 자동 삭제하지 않는다. 실패 시 0이 아닌 코드로 종료하며 설치 실패 후에는 환경을 재검사해야 한다. 이 도구는 Wheel과 별도로 배포한다.
 
 Python 1.10부터 소비자 저장소 루트에서 실행 환경의 `python -m slime_engine.verify_install vendor`로 설치본을 검사한다. 배포본과 같은 버전의 Wheel 한 개, 체크섬, 설치 위치와 모든 Python 소스가 일치하면 종료 코드 0을 반환한다. 실패하면 원인을 출력하고 0이 아닌 코드로 종료한다. 설치 상태나 DB를 변경하지 않는다. 이 검사는 신뢰하는 배포본과 로컬 설치본의 차이를 찾는 용도다.
 

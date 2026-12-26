@@ -19,6 +19,7 @@ PROJECT = "pyproject.toml"
 WHEEL = f"{PACKAGE}-{__version__}-py3-none-any.whl"
 OUTPUT = ROOT / "dist"
 CHECKSUMS = "SHA256SUMS"
+INSTALL_TOOL = "engine_distribution.py"
 TESTS = ROOT / "tests"
 ENVIRONMENT = "venv"
 # ZIP이 지원하는 최초 시각으로 빌드 시각에 따른 해시 차이를 막는다.
@@ -69,6 +70,7 @@ def main() -> None:
             raise ValueError("같은 버전의 다른 Wheel이 있습니다. 버전을 확인하세요.")
         copyfile(wheel, target)
         copyfile(wheel.parent / CHECKSUMS, OUTPUT / CHECKSUMS)
+        copyfile(ROOT / INSTALL_TOOL, OUTPUT / INSTALL_TOOL)
         print(target)
 
 
