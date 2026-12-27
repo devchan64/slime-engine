@@ -1,5 +1,10 @@
 /** 공개 v2 셀 애니메이션 계약과 시간 기반 재생. 서버 상태를 변경하지 않는다. */
-export const DIRECTIONS = ['down_left', 'down_right', 'up_left', 'up_right'] as const;
+export const DOWN_LEFT = 'down_left';
+export const DOWN_RIGHT = 'down_right';
+const HIT_MARKER = 'hit';
+const HURT_START_MARKER = 'hurtStart';
+const HISTORY_VERSIONS: readonly string[] = ['v1', 'main'];
+export const DIRECTIONS = [DOWN_LEFT, DOWN_RIGHT, 'up_left', 'up_right'] as const;
 /** 쿼터뷰 시트에서 클립을 선택하는 네 대각 방향. */
 export type Direction = typeof DIRECTIONS[number];
 /** 시트에서 잘라낼 픽셀 영역과 셀 내부 기준점. */
@@ -7,23 +12,23 @@ export type CellFrame = { frameId: string; rect: { x: number; y: number; width: 
 /** 동작과 방향별 프레임 순서, 유지 시간(ms), 반복 및 종료 후 전환 규칙. */
 export type CellClip = { clipId: string; action: string; direction: Direction; frames: { frameId: string; durationMs: number }[]; loop: boolean; nextClipId: string | null };
 /** 클립 내 0부터 시작하는 프레임 번호에 연결한 타격 또는 피격 시작 신호. */
-export type CellFrameMarker = {clipId:string;frameIndex:number;type:'hit'|'hurtStart'};
+export type CellFrameMarker = {clipId:string;frameIndex:number;type:typeof HIT_MARKER | typeof HURT_START_MARKER};
 /** 시트 규격과 프레임, 동작별 클립, 선택적 마커를 포함한 애니메이션 원본. */
 export type CellAnimationData = { animationId: string; version: string; historyId?: string; sheet: { width: number; height: number }; frames: CellFrame[]; clips: CellClip[]; fps?:number; markers?:CellFrameMarker[] };
 /** 클립의 첫 명중 마커. 마커가 없는 기존 시트는 기존 타이밍을 사용한다. */
 export function firstHitMarkerFrame(data:CellAnimationData,clipId:string):number|undefined {
-  const indices=(data.markers??[]).filter(marker=>marker.clipId===clipId&&marker.type==='hit').map(marker=>marker.frameIndex);
+  const indices=(data.markers??[]).filter(marker=>marker.clipId===clipId&&marker.type === HIT_MARKER).map(marker=>marker.frameIndex);
   return indices.length?Math.min(...indices):undefined;
 }
 /** 지정 클립의 타격 프레임 번호를 오름차순으로 반환한다. 마커가 없으면 빈 배열이다. */
 export function hitMarkerFrames(data:CellAnimationData,clipId:string):number[] {
-  return (data.markers??[]).filter(marker=>marker.clipId===clipId&&marker.type==='hit').map(marker=>marker.frameIndex).sort((a,b)=>a-b);
+  return (data.markers??[]).filter(marker=>marker.clipId===clipId&&marker.type === HIT_MARKER).map(marker=>marker.frameIndex).sort((a,b)=>a-b);
 }
 /** 피격 시작 마커 앞의 프레임 시간을 밀리초로 합산한다. 마커가 없으면 0이며 클립이 없으면 예외를 낸다. */
 export function hurtMarkerOffset(data:CellAnimationData,clipId:string):number {
   const clip=data.clips.find(item=>item.clipId===clipId);
   if(!clip)throw Error('피격 마커의 클립이 없습니다.');
-  const marker=data.markers?.find(item=>item.clipId===clipId&&item.type==='hurtStart');
+  const marker=data.markers?.find(item=>item.clipId===clipId&&item.type === HURT_START_MARKER);
   return marker?clip.frames.slice(0,marker.frameIndex).reduce((sum,item)=>sum+item.durationMs,0):0;
 }
 type RecordValue = Record<string, unknown>;
@@ -58,7 +63,7 @@ export function validateCellAnimation(value: unknown): CellAnimationData {
   const hasPlaybackFps=!!value&&typeof value==='object'&&Object.hasOwn(value,'fps');
   const hasHistory=!!value&&typeof value==='object'&&Object.hasOwn(value,'historyId');
   const data = object(value, ['animationId','version',...(hasHistory?['historyId']:[]),'sheet','frames','clips',...(hasMarkers?['markers']:[]),...(hasPlaybackFps?['fps']:[])], 'animation');
-  if(hasHistory&&((data.version!=='v1'&&data.version!=='main')||typeof data.historyId!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(data.historyId)))
+  if(hasHistory&&(typeof data.version !== 'string' || !HISTORY_VERSIONS.includes(data.version)||typeof data.historyId!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(data.historyId)))
     throw new Error('확정 시트 이력 ID 오류');
   if(hasPlaybackFps)integer(data.fps,1);
   id(data.animationId); id(data.version);
@@ -102,7 +107,9 @@ export function validateCellAnimation(value: unknown): CellAnimationData {
   }
   if (used.size !== frames.size) throw new Error('사용하지 않는 프레임이 있습니다.');
   const selectedClipDirections = new Set([...clips.values()].map(currentClipRecord => currentClipRecord.direction));
-  if (!(selectedClipDirections.size === 1 && (selectedClipDirections.has('down_left') || selectedClipDirections.has('down_right'))) && selectedClipDirections.size !== DIRECTIONS.length) throw new Error('정면 대각 단일 방향 또는 네 방향 클립이 필요합니다.');
+  const singleFrontDirection = selectedClipDirections.size === 1
+    && (selectedClipDirections.has(DOWN_LEFT) || selectedClipDirections.has(DOWN_RIGHT));
+  if (!singleFrontDirection && selectedClipDirections.size !== DIRECTIONS.length) throw new Error('정면 대각 단일 방향 또는 네 방향 클립이 필요합니다.');
   for (const action of actions) for (const direction of selectedClipDirections)
     if (!pairs.has(JSON.stringify([action, direction]))) throw new Error('모든 동작의 방향 구성이 같아야 합니다.');
   for (const clip of clips.values()) if (clip.nextClipId !== null && clips.get(clip.nextClipId)?.direction !== clip.direction)
@@ -113,11 +120,11 @@ export function validateCellAnimation(value: unknown): CellAnimationData {
     for(const value of data.markers){
       const marker=object(value,['clipId','frameIndex','type'],'marker'),clipId=id(marker.clipId),clip=clips.get(clipId),index=integer(marker.frameIndex);
       if(!clip||index>=clip.frames.length)throw new Error('마커가 존재하지 않는 클립 프레임을 참조합니다.');
-      if(marker.type!=='hit'&&marker.type!=='hurtStart')throw new Error('지원하지 않는 프레임 마커입니다.');
+      if(marker.type !== HIT_MARKER&&marker.type !== HURT_START_MARKER)throw new Error('지원하지 않는 프레임 마커입니다.');
       const key=JSON.stringify([clipId,index,marker.type]);
       if(seen.has(key))throw new Error('프레임 마커가 중복되었습니다.');
-      if(marker.type==='hurtStart'&&hurtClips.has(clipId))throw new Error('피격 시작 마커는 클립당 하나만 허용합니다.');
-      seen.add(key);if(marker.type==='hurtStart')hurtClips.add(clipId);
+      if(marker.type === HURT_START_MARKER&&hurtClips.has(clipId))throw new Error('피격 시작 마커는 클립당 하나만 허용합니다.');
+      seen.add(key);if(marker.type === HURT_START_MARKER)hurtClips.add(clipId);
     }
   }
   return freeze(structuredClone(value as CellAnimationData));

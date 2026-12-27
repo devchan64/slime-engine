@@ -1,10 +1,13 @@
+import {DOWN_RIGHT} from '../animation/cellAnimation.js';
+import {BATTLE_SIDE} from './presentationCodes.js';
+
 type PresentationLayoutActor={side:'ally'|'enemy';minimumOffsetX:number;maximumOffsetX:number;frontOffset?:number};
 const PRESENTATION_EDGE_MARGIN_RATIO=0.08;
 const PRESENTATION_SIDE_CENTER_RATIO={ally:1/3,enemy:2/3} as const;
 /** 몸체의 실제 앵커 상대 경계를 사용하며 같은 진영 지원은 해당 화면 절반에 모은다. */
 export function calculatePresentationActorLayout(currentViewportWidth:number,currentActorBounds:PresentationLayoutActor[],currentContactGap:number){
   if(!Number.isFinite(currentViewportWidth)||currentViewportWidth<=0||!Number.isFinite(currentContactGap)||currentContactGap<0||currentActorBounds.length<1||currentActorBounds.length>2)throw Error('전투 연출 배치 입력 오류');
-  for(const currentActorBound of currentActorBounds)if(!['ally','enemy'].includes(currentActorBound.side)||!Number.isFinite(currentActorBound.minimumOffsetX)||!Number.isFinite(currentActorBound.maximumOffsetX)||currentActorBound.maximumOffsetX<=currentActorBound.minimumOffsetX)throw Error('전투 연출 몸체 경계 오류');
+  for(const currentActorBound of currentActorBounds)if(!Object.values(BATTLE_SIDE).includes(currentActorBound.side)||!Number.isFinite(currentActorBound.minimumOffsetX)||!Number.isFinite(currentActorBound.maximumOffsetX)||currentActorBound.maximumOffsetX<=currentActorBound.minimumOffsetX)throw Error('전투 연출 몸체 경계 오류');
   const currentActorWidths=currentActorBounds.map(currentActorBound=>currentActorBound.maximumOffsetX-currentActorBound.minimumOffsetX);
   const currentSameSide=currentActorBounds.every(currentActorBound=>currentActorBound.side===currentActorBounds[0].side);
   const currentCenter=PRESENTATION_SIDE_CENTER_RATIO[currentActorBounds[0].side];
@@ -22,9 +25,9 @@ export function calculatePresentationActorLayout(currentViewportWidth:number,cur
     })};
   }
   // 대치는 신장을 유지하고 준비 자세의 전면선을 화면 중앙 양쪽에 맞춘다.
-  const frontOffsets=currentActorBounds.map(actor=>actor.frontOffset ?? (actor.side==='ally'?actor.maximumOffsetX:-actor.minimumOffsetX));
+  const frontOffsets=currentActorBounds.map(actor=>actor.frontOffset ?? (actor.side === BATTLE_SIDE.ally?actor.maximumOffsetX:-actor.minimumOffsetX));
   const positions=currentActorBounds.map((actor,index)=>{
-    const facing=actor.side==='ally'?1:-1;
+    const facing=actor.side === BATTLE_SIDE.ally?1:-1;
     const front=frontOffsets[index];
     if(!Number.isFinite(front))throw Error('전투 전면선 오류');
     return currentViewportWidth/2-facing*(currentContactGap/2+front);
@@ -48,7 +51,7 @@ export function battleSheetScale(height:number,referencePixels:number|undefined,
 
 /** 원본 시선과 원하는 화면 시선이 다를 때만 반전한다. */
 export function shouldMirrorPresentationActor(currentArtworkDirection:'down_left'|'down_right',currentFacesRight:boolean):boolean {
-  return (currentArtworkDirection==='down_right')!==currentFacesRight;
+  return (currentArtworkDirection === DOWN_RIGHT)!==currentFacesRight;
 }
 
 /** 전투 화면과 검수 화면이 공유하는 배경 및 몸체 크기. */

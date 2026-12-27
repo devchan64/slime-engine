@@ -1,3 +1,7 @@
+import {BATTLE_OUTCOME} from './presentationCodes.js';
+
+const NO_HURT_OUTCOMES: readonly string[] = [BATTLE_OUTCOME.miss, BATTLE_OUTCOME.immune, BATTLE_OUTCOME.healing];
+
 /** 마지막 프레임 진입을 기본값으로 사용한다. 명시된 복수 마커는 원래 순서 그대로 검증한다. */
 export function resolveActionHitTimes(currentFrameDurations:number[],currentHitTimes?:number[]):number[]{
   if(!currentFrameDurations.length||currentFrameDurations.some(currentDurationValue=>!Number.isFinite(currentDurationValue)||currentDurationValue<=0))throw Error('타격 클립의 프레임 길이가 올바르지 않습니다.');
@@ -18,7 +22,7 @@ export function advancePresentationHitClock(hitTimes:number[],previousElapsed:nu
 }
 /** 명중·방어에만 선택된 피격 시트의 실제 길이만큼 반응한다. */
 export function shouldPlayBattleHurt(elapsed:number,duration:number,outcome:string|undefined){
-  return elapsed>=0&&elapsed<duration&&!['miss','immune','healing'].includes(outcome??'');
+  return elapsed>=0&&elapsed<duration&&!NO_HURT_OUTCOMES.includes(outcome??'');
 }
 /** 전투자별 시트 선택과 재생 시각을 게임과 검수 화면에서 동일하게 산출한다. */
 export function sampleBattleActorPlayback(options:{isAttacker:boolean;isTarget:boolean;attackActive:boolean;clipElapsed:number;attackElapsed:number;reactionElapsed:number;hurtDuration:number;outcome:string|undefined}){
@@ -47,11 +51,33 @@ export function calculatePresentationReactionOffset(currentReactionElapsed:numbe
   return currentPeakOffset*(1-(currentReactionElapsed-currentRiseDuration)/(currentRecoveryDuration-currentRiseDuration));
 }
 
-/** 같은 시점 반응은 서버 사망·명중·방어·회피 순으로 선택하고 수치는 모두 보존한다. */
-export function selectPresentationReactionResult(currentHitResults:PresentationHitResult[]):PresentationHitResult {
-  if(!currentHitResults.length)throw Error('반응에 연결할 타격 결과가 없습니다.');
-  const currentReactionPriority=(currentHitResult:PresentationHitResult)=>currentHitResult.targetHealthDepleted?5:currentHitResult.outcome==='hit'||currentHitResult.outcome===undefined?4:currentHitResult.outcome==='guarded'?3:currentHitResult.outcome==='miss'?2:1;
-  return currentHitResults.reduce((currentSelectedResult,currentCandidateResult)=>currentReactionPriority(currentCandidateResult)>currentReactionPriority(currentSelectedResult)?currentCandidateResult:currentSelectedResult);
+// 결과가 없는 기존 기록은 일반 명중과 같은 우선순위를 갖는다.
+function reactionPriority(result: PresentationHitResult): number {
+  if (result.targetHealthDepleted) return 5;
+  switch (result.outcome) {
+    case undefined:
+    case BATTLE_OUTCOME.hit: return 4;
+    case BATTLE_OUTCOME.guarded: return 3;
+    case BATTLE_OUTCOME.miss: return 2;
+    default: return 1;
+  }
+}
+
+/** 같은 시점의 동순위 결과는 먼저 받은 것을 유지한다. */
+export function selectPresentationReactionResult(currentHitResults: PresentationHitResult[]): PresentationHitResult {
+  if (!currentHitResults.length) throw Error('반응에 연결할 타격 결과가 없습니다.');
+  return currentHitResults.reduce((selected, candidate) =>
+    reactionPriority(candidate) > reactionPriority(selected) ? candidate : selected);
+}
+
+function reactionPeak(result: PresentationHitResult, ratios: {hitRatio:number; guardRatio:number; missRatio:number}) {
+  switch (result.outcome) {
+    case BATTLE_OUTCOME.healing:
+    case BATTLE_OUTCOME.immune: return 0;
+    case BATTLE_OUTCOME.guarded: return ratios.guardRatio;
+    case BATTLE_OUTCOME.miss: return -ratios.missRatio;
+    default: return ratios.hitRatio;
+  }
 }
 
 /** 관찰된 타격을 순서대로 반영해 연속 타격의 반동과 결과를 계산한다. */
@@ -62,7 +88,7 @@ export function advanceBattleReaction(options:{markers:PresentationHitMarker[];c
     if(lastHitTime!==time){
       initial=lastObserved===null?0:calculatePresentationReactionOffset(options.clipElapsed-lastObserved,initial,peak,options.riseMs,options.recoveryMs);
       const result=selectPresentationReactionResult(options.markers.filter(marker=>marker.time===time).map(marker=>marker.result));
-      peak=result.outcome==='healing'||result.outcome==='immune'?0:result.outcome==='guarded'?options.guardRatio:result.outcome==='miss'?-options.missRatio:options.hitRatio;
+      peak = reactionPeak(result, options);
     }
     lastHitTime=time;lastObserved=options.clipElapsed;
   }

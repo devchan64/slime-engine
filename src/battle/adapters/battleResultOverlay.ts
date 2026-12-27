@@ -1,5 +1,9 @@
+import {BATTLE_OUTCOME} from '../presentationCodes.js';
 import type Phaser from 'phaser';
 import {samplePresentationResultTransition, type PresentationHitResult} from '../actionTimeline.js';
+
+const RESULT_LABEL = 'label';
+const RESULT_DAMAGE = 'damage';
 
 /** 타격 직전과 직후의 체력 및 체력 상한. */
 export type BattleHealthChange = {hp:number; maxHp:number; previousHitPoints:number};
@@ -40,8 +44,8 @@ export class BattleResultOverlay {
     const style = RESULT_TEXT_STYLE;
     const object = this.scene.add.container().setDepth(this.depth).setAlpha(0);
     const showExitBadge = result.targetHealthDepleted === true && !result.visualOnly;
-    const hasDamageValue = (result.damage ?? 0) > 0 && result.outcome !== 'miss' && result.outcome !== 'immune';
-    const guarded = result.outcome === 'guarded';
+    const hasDamageValue = (result.damage ?? 0) > 0 && result.outcome !== BATTLE_OUTCOME.miss && result.outcome !== BATTLE_OUTCOME.immune;
+    const guarded = result.outcome === BATTLE_OUTCOME.guarded;
     const showHitBadge = showExitBadge || hasDamageValue || guarded;
     const hitBadgePadding = showHitBadge ? 8 : 0;
     const healthRowHeight = hitHealthChange ? 28 : 0;
@@ -50,9 +54,9 @@ export class BattleResultOverlay {
     let lostHealthSegment:Phaser.GameObjects.Rectangle|undefined;
     let width = 0, height = 0;
     for (const part of parts) {
-      const label = part.kind === 'label';
+      const label = part.kind === RESULT_LABEL;
       const isExitLabel = part.exit === true;
-      const isDamageText = part.kind === 'damage' && hasDamageValue;
+      const isDamageText = part.kind === RESULT_DAMAGE && hasDamageValue;
       const hitResultText = isDamageText ? '−' + part.value : part.value;
       const text = this.scene.add.text(width + hitBadgePadding, -hitBadgePadding-healthRowHeight, hitResultText, {
         fontFamily:'sans-serif', fontSize:(isDamageText ? 24 : isExitLabel ? 20 : label ? style.labelSize : style.numberSize) + 'px',

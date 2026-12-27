@@ -1,3 +1,4 @@
+import {BATTLE_SIDE} from '../presentationCodes.js';
 import type Phaser from 'phaser';
 import {hurtMarkerOffset} from '../../animation/cellAnimation.js';
 import {playActorSpriteFrame,selectActorSpriteAction, type ActorSpriteSheet} from '../../actor/actorSpriteEngine.js';
@@ -8,6 +9,7 @@ import {calculatePresentationActorLayout} from '../actionLayout.js';
 export type BattleActorSheet=ActorSpriteSheet;
 /** 전투자가 표시할 대기·공격·피격 동작. */
 export type BattleActorAction='idle'|'attack'|'hurt';
+const HURT_ACTION = 'hurt';
 
 /** 시트의 출처와 관계없이 게임과 편집기가 같은 객체와 프레임 처리 경로를 쓴다. */
 export function createBattleActorImage(scene:Phaser.Scene,x:number,y:number,key:string,options:{scale:number;mirror?:boolean;depth?:number}){
@@ -57,7 +59,7 @@ export function placeBattleActors(options:{width:number;originX:number;ground:nu
 
 /** 접지선과 몸체 높이(px)를 기준으로 장면에 이름표를 추가한다. */
 export function createBattleActorLabel(scene:Phaser.Scene,options:{x:number;ground:number;baseHeight:number;text:string;side:'ally'|'enemy';zoom:number;depth:number}){
-  return scene.add.text(options.x,options.ground+options.baseHeight*0.12,options.text,{fontFamily:'"Pretendard Variable", system-ui, sans-serif',fontSize:`${Math.max(10/options.zoom,options.baseHeight*0.11)}px`,color:options.side==='ally'?'#9eeaff':'#ffbfad',stroke:'#10251b',strokeThickness:3/options.zoom}).setResolution(Math.max(1,options.zoom)).setOrigin(0.5,0).setDepth(options.depth);
+  return scene.add.text(options.x,options.ground+options.baseHeight*0.12,options.text,{fontFamily:'"Pretendard Variable", system-ui, sans-serif',fontSize:`${Math.max(10/options.zoom,options.baseHeight*0.11)}px`,color:options.side === BATTLE_SIDE.ally?'#9eeaff':'#ffbfad',stroke:'#10251b',strokeThickness:3/options.zoom}).setResolution(Math.max(1,options.zoom)).setOrigin(0.5,0).setDepth(options.depth);
 }
 
 /** 명시한 동작이 없으면 대기 시트를 사용한다. 미등록 후보도 같은 계약을 따른다. */
@@ -115,7 +117,7 @@ export function renderBattleActor(options:{image:Phaser.GameObjects.Image;label:
   const selection=selectBattleActorSheet(options.sheets,options.playback);
   const {scale,shadow}=options.style(selection);
   const clipId=selection.sheet.clipId??selection.sheet.animation.data.clips[0].clipId;
-  const offset=selection.action==='hurt'?hurtMarkerOffset(selection.sheet.animation.data,clipId):0;
+  const offset=selection.action === HURT_ACTION?hurtMarkerOffset(selection.sheet.animation.data,clipId):0;
   const frame=renderBattleActorFrame(options.image,selection.sheet,selection.time+offset,{x:options.x,y:options.y,scale,mirror:options.mirror});
   options.label?.setX(options.x);
   // 그림자 레이어는 공유하므로 개별 캐릭터의 불투명도만 곱한다.

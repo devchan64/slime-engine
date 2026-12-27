@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  prepareBattlePlayback, advanceBattlePlayback, hasPresentationPlaybackCompleted,
+  prepareBattlePlayback, advanceBattlePlayback, hasPresentationPlaybackCompleted, selectPresentationReactionResult,
   transformSpriteHitPoint, renderBattleSceneFrame, calculateBattleActorBounds,
 } from '@slime/engine/battle';
 
@@ -48,4 +48,16 @@ test('명중 프레임 정렬은 원본 시각을 유지하고 시각 효과에 
   assert.deepEqual(plan.hitTimes,[100,200]);
   assert.equal(plan.hitMarkers[1].result.damage,undefined);
   assert.deepEqual(markers,[{time:0,result:{damage:10}}]);
+});
+
+test('동시 타격은 사망을 먼저, 동순위에서는 원래 순서를 유지한다', () => {
+  const legacy = {};
+  const hit = {outcome: 'hit'};
+  const lethal = {outcome: 'guarded', targetHealthDepleted: true};
+  const miss = {outcome: 'miss'};
+  assert.equal(selectPresentationReactionResult([legacy, hit]), legacy);
+  assert.equal(selectPresentationReactionResult([hit, legacy]), hit);
+  assert.equal(selectPresentationReactionResult([miss, legacy, lethal]), lethal);
+  assert.equal(selectPresentationReactionResult([{outcome: 'unknown'}, miss]), miss);
+  assert.throws(() => selectPresentationReactionResult([]), /타격 결과/);
 });
