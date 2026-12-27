@@ -4,10 +4,14 @@ import {RENDER_DATA, FIELD_HEIGHT_CHANGE_STYLE, TERRAIN_DEPTH, TERRAIN_MATERIAL_
 import {LEGACY_TOWER_TEXTURE} from './legacy-assets.mjs';
 import {readGroundSurfaceHeight, FIELD_RENDER_METRICS, rotateSurfacePosition, readSurfaceHeight, findSurfaceStair} from '../../surface/field-surface.mjs';
 import {FIELD_QUAD_TRIANGLES, FIELD_CELL_CORNERS, FIELD_BOUNDARY_NEIGHBORS, resolveFieldSurfaceDepth, buildFieldCellGeometry, buildFieldPanelVertices, buildFieldElevationEdges, buildFieldMaterialEdges, buildFieldRoadEdges, buildFieldCliffEdges, buildFieldCliffTextureLayers, resolveTerrainAmbientTint, resolveFieldAuraUvs} from '../terrain.mjs';
-import {resolveBillboardGroundDepth, resolveBillboardIntersectionOffset, resolveBillboardAnchorOffset, resolveBillboardDepthOffset, BILLBOARD_FRONT_DEPTH_OFFSET, BILLBOARD_ANCHORED_LAYER_OFFSET, resolveFieldSceneryPlacement} from '../placement.mjs';
+import {FIELD_SCENERY_KIND, resolveBillboardGroundDepth, resolveBillboardIntersectionOffset, resolveBillboardAnchorOffset, resolveBillboardDepthOffset, BILLBOARD_FRONT_DEPTH_OFFSET, BILLBOARD_ANCHORED_LAYER_OFFSET, resolveFieldSceneryPlacement} from '../placement.mjs';
 import {BILLBOARD_SHADOW_PROFILE, buildBillboardShadowPolygon, clipBillboardShadowPolygon, buildBillboardShadowLayers, buildBuildingShadowLayers} from '../shadows.mjs';
 import {FIELD_OCCLUSION_ALPHA, shouldFadeFieldOccluder, FIELD_OCCLUSION_SAMPLE_COUNT, FIELD_OCCLUSION_ALPHA_THRESHOLD, containsFieldOcclusionPoint} from '../occlusion.mjs';
 import {readFieldFrameAlpha} from './pixels.mjs';
+
+const FIELD_OCCLUSION_KEY = 'fieldOcclusionKind';
+const OBSTACLE_OCCLUSION_KIND = 'obstacle';
+const TOWN_RENDER_KIND = 'town';
 
 export function drawFieldActorContactShadow(currentShadowGraphics,currentScreenPosition,currentShadowProfileName='contrast'){
  const currentShadowMetrics=resolveFieldActorContactShadow(currentShadowProfileName);
@@ -168,7 +172,7 @@ export function drawFieldTowerObject(currentGameScene,currentScreenPosition,curr
  const currentDisplayWidth=currentTowerImage.width*currentBaseScale+(currentTowerProperties.displayWidthAdjustment??0);
  const currentDisplayHeight=currentTowerImage.height*currentBaseScale+(currentTowerProperties.displayHeightAdjustment??0);
  if(!Number.isFinite(currentDisplayWidth)||!Number.isFinite(currentDisplayHeight)||currentDisplayWidth<=0||currentDisplayHeight<=0)throw Error('결계탑 표시 크기는 양수여야 합니다.');
- currentTowerImage.setData?.('fieldOcclusionKind','ward-tower');
+ currentTowerImage.setData?.(FIELD_OCCLUSION_KEY,FIELD_SCENERY_KIND.tower);
  return markFieldOcclusionObject(currentTowerImage).setOrigin(currentTowerProperties.anchorX??FIELD_SAFE_TOWER_PROFILE.anchorX/currentTowerImage.width,currentTowerProperties.anchorY??FIELD_SAFE_TOWER_PROFILE.anchorY/currentTowerImage.height).setScale(currentDisplayWidth/currentTowerImage.width,currentDisplayHeight/currentTowerImage.height).setDepth(currentRenderDepth);
 }
 
@@ -210,7 +214,7 @@ export function drawBillboardContactShadow(currentGameScene,currentObjectRecord,
   tileWidth:currentTileWidth,tileHeight:currentTileHeight,rotation:currentRenderOptions.rotation??0,
   shadowScaleX:currentShadowColumnLength,shadowScaleY:currentShadowRowLength,shadowShape:currentObjectRecord.shadowShape
  });
- const currentLayerPolygons=currentObjectRecord.kind==='ward-tower' && currentObjectRecord.shadowShape
+ const currentLayerPolygons=currentObjectRecord.kind===FIELD_SCENERY_KIND.tower && currentObjectRecord.shadowShape
   ?buildBuildingShadowLayers(outline,center,currentObjectRecord,currentTileWidth,currentTileHeight)
   :buildBillboardShadowLayers(outline,center,currentObjectRecord,currentTileHeight);
  if(!currentLayerPolygons.length)return null;
@@ -235,7 +239,7 @@ export function drawBillboardContactShadow(currentGameScene,currentObjectRecord,
     if(!currentTileGraphic){
      const tileDepth=resolveFieldSurfaceDepth(currentCellPosition,currentMapSurface,currentRenderOptions)+TERRAIN_DEPTH.surface+BILLBOARD_SHADOW_PROFILE.depthOffset;
      // 앞 칸에 걸친 접지 그림자도 받침대를 덮지 않는다. 마을 건물은 별도 정렬을 쓴다.
-     const tower=currentObjectRecord.kind==='ward-tower'&&currentMapSurface.renderKind!=='town'&&!currentMapSurface.safeTown;
+     const tower=currentObjectRecord.kind===FIELD_SCENERY_KIND.tower&&currentMapSurface.renderKind!==TOWN_RENDER_KIND&&!currentMapSurface.safeTown;
      currentTileGraphic=currentGameScene.add.graphics().setDepth(tower?Math.min(tileDepth,currentRenderDepth-BILLBOARD_SHADOW_PROFILE.depthOffset):tileDepth);
     }
     currentTileGraphic.fillStyle(BILLBOARD_SHADOW_PROFILE.color,currentLayerPolygon.alpha);currentTileGraphic.fillPoints(currentClippedPoints,true);
@@ -261,25 +265,25 @@ export function drawBillboardContactShadow(currentGameScene,currentObjectRecord,
 export function drawFieldSceneryObject(currentGameScene,currentObjectRecord,currentScreenPosition,currentRenderDepth,currentTowerTextureKey=LEGACY_TOWER_TEXTURE,currentRenderOptions=resolveMapRenderOptions()){
  const currentBillboardScale=currentRenderOptions.billboardScale??BILLBOARD_RENDER_SCALE;
  if(!Number.isFinite(currentBillboardScale)||currentBillboardScale<=0)throw Error('빌보드 렌더 배율은 양수여야 합니다.');
- if(currentObjectRecord.kind==='ward-tower'){
+ if(currentObjectRecord.kind===FIELD_SCENERY_KIND.tower){
   if(currentObjectRecord.shadowShape)drawBillboardContactShadow(currentGameScene,{...currentObjectRecord,shadowCoordinateVersion:2,shadowSizeVersion:2},currentScreenPosition,currentRenderDepth,currentRenderOptions);
   return applyTerrainAmbientTint(drawFieldTowerObject(currentGameScene,currentScreenPosition,currentTowerTextureKey,currentRenderDepth,currentObjectRecord),currentRenderOptions.shadowSurface);
  }
- if(currentObjectRecord.kind==='billboard'){
+ if(currentObjectRecord.kind===FIELD_SCENERY_KIND.billboard){
   const currentLayerImages=drawLayeredFieldBillboard(currentGameScene,currentObjectRecord,currentScreenPosition,currentRenderDepth,currentBillboardScale);
   const currentContactShadow=drawBillboardContactShadow(currentGameScene,currentObjectRecord,currentScreenPosition,currentRenderDepth,currentRenderOptions);
   if(currentContactShadow)currentLayerImages[0].once('destroy',()=>currentContactShadow.destroy());
   for(const currentLayerImage of currentLayerImages){currentLayerImage.setData('terrainEffectObjectId',currentObjectRecord.id);applyTerrainAmbientTint(currentLayerImage,currentRenderOptions.shadowSurface);}
   return currentLayerImages;
  }
- if(currentObjectRecord.kind!=='decoration')throw Error('지원하지 않는 지형지물 종류');
+ if(currentObjectRecord.kind!==FIELD_SCENERY_KIND.decoration)throw Error('지원하지 않는 지형지물 종류');
  if(!currentGameScene.textures.exists(currentObjectRecord.textureKey))throw Error('지형지물 텍스처 누락: '+currentObjectRecord.textureKey);
  const currentSceneryImage=currentGameScene.add.image(currentScreenPosition.x,currentScreenPosition.y,currentObjectRecord.textureKey);
  currentSceneryImage.setData('terrainEffectObjectId',currentObjectRecord.id);
  currentSceneryImage.setData(RENDER_DATA.depth,currentRenderDepth);
  applyTerrainAmbientTint(currentSceneryImage,currentRenderOptions.shadowSurface);
  markFieldOcclusionObject(currentSceneryImage);
- if(currentObjectRecord.billboardBlocksMovement)currentSceneryImage.setData('fieldOcclusionKind','obstacle');
+ if(currentObjectRecord.billboardBlocksMovement)currentSceneryImage.setData(FIELD_OCCLUSION_KEY,OBSTACLE_OCCLUSION_KIND);
  currentSceneryImage.setData(RENDER_DATA.ground,resolveFieldSceneryPlacement(currentObjectRecord,currentScreenPosition).position);
  const currentContactShadow=drawBillboardContactShadow(currentGameScene,currentObjectRecord,currentScreenPosition,currentRenderDepth,currentRenderOptions);
  if(currentContactShadow)currentSceneryImage.once('destroy',()=>currentContactShadow.destroy());
@@ -342,9 +346,9 @@ export function updateFieldActorOcclusion(currentGameScene){
   });
   currentSceneObject.setAlpha(currentBaseAlpha*(hiddenActor?FIELD_OCCLUSION_ALPHA:1));
   if(!hiddenActor)continue;
-  const kind=currentSceneObject.getData('fieldOcclusionKind');
-  if(kind==='ward-tower')fadedTowers.push({hiddenActor,depth:currentSceneObject.depth});
-  if(kind==='obstacle')fadedObstacles.push({hiddenActor,object:currentSceneObject});
+  const kind=currentSceneObject.getData(FIELD_OCCLUSION_KEY);
+  if(kind===FIELD_SCENERY_KIND.tower)fadedTowers.push({hiddenActor,depth:currentSceneObject.depth});
+  if(kind===OBSTACLE_OCCLUSION_KIND)fadedObstacles.push({hiddenActor,object:currentSceneObject});
  }
  // 같은 캐릭터를 두 겹으로 가리면 앞쪽 장애물만 한 단계 더 흐리게 한다.
  for(const {hiddenActor,object} of fadedObstacles){

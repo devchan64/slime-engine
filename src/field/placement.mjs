@@ -2,6 +2,22 @@ import {TERRAIN_DEPTH, BILLBOARD_RENDER_SCALE} from '../core/render-constants.mj
 import {FIELD_RENDER_METRICS, projectSurfaceCell, rotateSurfacePosition, readSurfaceHeight} from '../surface/field-surface.mjs';
 import {resolveFieldSurfaceDepth} from './terrain.mjs';
 
+export const FIELD_SCENERY_KIND = Object.freeze({
+  tower: 'ward-tower',
+  billboard: 'billboard',
+  decoration: 'decoration',
+});
+
+// 장식도 빌보드와 배치 경계를 공유하지만 레이어 간격은 빌보드에만 적용한다.
+function usesBillboardPlacement(record) {
+  return record.kind === FIELD_SCENERY_KIND.billboard || record.kind === FIELD_SCENERY_KIND.decoration;
+}
+
+function billboardLayerPadding(record) {
+  if (record.kind !== FIELD_SCENERY_KIND.billboard) return 0;
+  return record.billboardPlacementAnchor ? BILLBOARD_ANCHORED_LAYER_OFFSET : BILLBOARD_FRONT_DEPTH_OFFSET;
+}
+
 /** 같은 높이의 겹치는 바닥만 빌보드 뒤로 보낸다. 절벽과 높은 지형은 기존 정렬을 유지한다. */
 export function resolveBillboardGroundDepth(currentCellPosition,currentMapSurface,currentRenderOptions,currentRenderDepth,currentBillboardRecords=currentMapSurface.objects??[]){
  const currentCellCenter=projectSurfaceCell(currentCellPosition,currentMapSurface,currentRenderOptions);
@@ -11,7 +27,7 @@ export function resolveBillboardGroundDepth(currentCellPosition,currentMapSurfac
  let currentGroundDepth=currentRenderDepth;
  for(const currentObjectRecord of currentBillboardRecords){
   // 탑 받침대가 걸치는 앞쪽 세 칸의 바닥만 탑 아래에 둔다.
-  if(currentObjectRecord.kind==='ward-tower'){
+  if(currentObjectRecord.kind===FIELD_SCENERY_KIND.tower){
    const offset=rotateSurfacePosition({column:currentCellPosition.column-currentObjectRecord.position.column,row:currentCellPosition.row-currentObjectRecord.position.row},currentRenderOptions.rotation??0);
    if(offset.column>=0&&offset.column<=1&&offset.row>=0&&offset.row<=1&&(offset.column||offset.row)
      &&readSurfaceHeight(currentObjectRecord.position,currentMapSurface)===currentCellHeight){
@@ -19,7 +35,7 @@ export function resolveBillboardGroundDepth(currentCellPosition,currentMapSurfac
    }
    continue;
   }
-  if(!['billboard','decoration'].includes(currentObjectRecord.kind)||readSurfaceHeight(currentObjectRecord.position,currentMapSurface)!==currentCellHeight)continue;
+  if(!usesBillboardPlacement(currentObjectRecord)||readSurfaceHeight(currentObjectRecord.position,currentMapSurface)!==currentCellHeight)continue;
   const currentObjectCenter=projectSurfaceCell(currentObjectRecord.position,currentMapSurface,currentRenderOptions);
   const currentObjectPlacement=resolveFieldSceneryPlacement(currentObjectRecord,currentObjectCenter,currentRenderOptions);
   const currentSpriteSize=currentObjectRecord.displayHeight*(currentRenderOptions.billboardScale??BILLBOARD_RENDER_SCALE);
@@ -75,7 +91,7 @@ export const BILLBOARD_ANCHORED_LAYER_OFFSET = 1;
 
 /** 앵커는 그림의 표시 위치다. 높은 지형의 가림은 실제 점유 범위와 카메라 방향으로 판정한다. */
 export function constrainBillboardTerrainDepth(currentObjectRecord,currentMapSurface,currentRenderOptions,currentBaseDepth){
- if(!['decoration','billboard'].includes(currentObjectRecord.kind)||!Number.isFinite(currentObjectRecord.displayHeight))return currentBaseDepth;
+ if(!usesBillboardPlacement(currentObjectRecord)||!Number.isFinite(currentObjectRecord.displayHeight))return currentBaseDepth;
  const currentOwnerPosition=currentObjectRecord.position;
  const currentOwnerHeight=readSurfaceHeight(currentOwnerPosition,currentMapSurface);
  const currentFootprintColumns=currentObjectRecord.groundFootprintColumns??1;
@@ -101,7 +117,7 @@ export function constrainBillboardTerrainDepth(currentObjectRecord,currentMapSur
   const currentCellCenter=projectSurfaceCell(currentCellPosition,currentMapSurface,currentRenderOptions);
   if(currentCellCenter.x+currentRenderOptions.tileWidth/2<=currentSpriteLeft||currentCellCenter.x-currentRenderOptions.tileWidth/2>=currentSpriteLeft+currentSpriteSize||currentCellCenter.y+currentRenderOptions.tileHeight/2<=currentSpriteTop||currentCellCenter.y-currentRenderOptions.tileHeight/2>=currentSpriteTop+currentSpriteSize)continue;
   const currentTerrainDepth=resolveFieldSurfaceDepth(currentCellPosition,currentMapSurface,currentRenderOptions);
-  const currentLayerPadding=currentObjectRecord.kind==='billboard'?(currentObjectRecord.billboardPlacementAnchor?BILLBOARD_ANCHORED_LAYER_OFFSET:BILLBOARD_FRONT_DEPTH_OFFSET):0;
+  const currentLayerPadding = billboardLayerPadding(currentObjectRecord);
   currentConstrainedDepth=Math.min(currentConstrainedDepth,currentTerrainDepth-currentLayerPadding-1);
  }
  return currentConstrainedDepth;
@@ -111,7 +127,7 @@ export function constrainBillboardTerrainDepth(currentObjectRecord,currentMapSur
  * 바닥·측벽의 순서는 유지하고 더 높은 지형의 가림은 이후 제약에서 처리한다. */
 export function resolveRaisedContactDepth(currentObjectRecord,currentMapSurface,currentRenderOptions,currentBaseDepth){
  const currentOwnerHeight=readSurfaceHeight(currentObjectRecord.position,currentMapSurface);
- if(currentOwnerHeight<=0||!['decoration','billboard'].includes(currentObjectRecord.kind)||!['tile-intersection','tile-bottom-center'].includes(currentObjectRecord.billboardAnchorMode))return currentBaseDepth;
+ if(currentOwnerHeight<=0||!usesBillboardPlacement(currentObjectRecord)||!['tile-intersection','tile-bottom-center'].includes(currentObjectRecord.billboardAnchorMode))return currentBaseDepth;
  const currentContactOffset=resolveBillboardAnchorOffset(currentObjectRecord);
  const currentContactColumn=currentObjectRecord.position.column+currentContactOffset.column;
  const currentContactRow=currentObjectRecord.position.row+currentContactOffset.row;
@@ -151,8 +167,8 @@ export function measureSceneryOrderBounds(currentObjectRecord,currentMapSurface,
 /** 긴 점유의 먼 끝이 앞 행·열의 작은 개체를 덮지 않도록 선후 관계를 적용한다. */
 export function resolveFieldSceneryDepth(currentObjectRecord,currentMapSurface,currentRenderOptions=FIELD_RENDER_METRICS){
  const currentBaseDepth=resolveSceneryBaseDepth(currentObjectRecord,currentMapSurface,currentRenderOptions);
- if(!Number.isFinite(currentObjectRecord.displayHeight)||!['decoration','billboard'].includes(currentObjectRecord.kind))return currentBaseDepth;
- const currentCandidateObjects=(currentMapSurface.objects??[]).filter(currentCandidateRecord=>['decoration','billboard'].includes(currentCandidateRecord.kind)&&Number.isFinite(currentCandidateRecord.displayHeight)&&currentCandidateRecord!==currentObjectRecord&&(!currentObjectRecord.id||currentCandidateRecord.id!==currentObjectRecord.id));
+ if(!Number.isFinite(currentObjectRecord.displayHeight)||!usesBillboardPlacement(currentObjectRecord))return currentBaseDepth;
+ const currentCandidateObjects=(currentMapSurface.objects??[]).filter(currentCandidateRecord=>usesBillboardPlacement(currentCandidateRecord)&&Number.isFinite(currentCandidateRecord.displayHeight)&&currentCandidateRecord!==currentObjectRecord&&(!currentObjectRecord.id||currentCandidateRecord.id!==currentObjectRecord.id));
  currentCandidateObjects.push(currentObjectRecord);
  const currentBoundsRecords=currentCandidateObjects.map(currentCandidateRecord=>measureSceneryOrderBounds(currentCandidateRecord,currentMapSurface,currentRenderOptions));
  const currentResolvedDepths=new Map(),currentVisitingIndices=new Set();
@@ -170,17 +186,17 @@ export function resolveFieldSceneryDepth(currentObjectRecord,currentMapSurface,c
    const currentRowOverlap=currentTargetBounds.minRow<=currentOtherBounds.maxRow&&currentOtherBounds.minRow<=currentTargetBounds.maxRow;
    if((currentColumnOverlap&&currentTargetBounds.minRow>currentOtherBounds.maxRow)||(currentRowOverlap&&currentTargetBounds.minColumn>currentOtherBounds.maxColumn)){
     const currentOtherRecord=currentCandidateObjects[currentOtherIndex];
-    const currentLayerPadding=currentOtherRecord.kind==='billboard'?(currentOtherRecord.billboardPlacementAnchor?BILLBOARD_ANCHORED_LAYER_OFFSET:BILLBOARD_FRONT_DEPTH_OFFSET):0;
+    const currentLayerPadding = billboardLayerPadding(currentOtherRecord);
     currentTargetDepth=Math.max(currentTargetDepth,resolveOrderedObjectDepth(currentOtherIndex)+currentLayerPadding+BILLBOARD_ORDER_DEPTH_GAP);
    }
   }
   currentVisitingIndices.delete(currentTargetIndex);
   currentTargetDepth=constrainBillboardTerrainDepth(currentTargetRecord,currentMapSurface,currentRenderOptions,currentTargetDepth);
   // 같은 평지에서 탑 받침대와 겹치는 낮은 지면 장식만 받침대 뒤에 둔다.
-  if(currentTargetRecord.kind==='decoration' && currentTargetRecord.billboardBlocksMovement===false &&
+  if(currentTargetRecord.kind===FIELD_SCENERY_KIND.decoration && currentTargetRecord.billboardBlocksMovement===false &&
      currentTargetBounds.height===0 && currentTargetBounds.bottom-currentTargetBounds.top<=currentRenderOptions.tileHeight){
    for(const tower of currentMapSurface.objects??[]){
-    if(tower.kind!=='ward-tower'||readSurfaceHeight(tower.position,currentMapSurface)!==0)continue;
+    if(tower.kind!==FIELD_SCENERY_KIND.tower||readSurfaceHeight(tower.position,currentMapSurface)!==0)continue;
     const center=projectSurfaceCell(tower.position,currentMapSurface,currentRenderOptions);
     const halfWidth=currentRenderOptions.tileWidth/2,halfHeight=currentRenderOptions.tileHeight/2;
     if(currentTargetBounds.left>=center.x+halfWidth||currentTargetBounds.right<=center.x-halfWidth||
