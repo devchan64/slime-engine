@@ -1,5 +1,5 @@
 import {
- TERRAIN_GLOW_FRAME_COUNT, calculateEffectFramePlacement, sampleTerrainEffectFrame,
+ TERRAIN_EFFECT_KIND, TERRAIN_GLOW_FRAME_COUNT, calculateEffectFramePlacement, sampleTerrainEffectFrame,
  sampleEffectAnimationFrame, sampleFogAnimationFrame, sampleMothAnimationFrame,
 } from '../effect-frames.mjs';
 import {LEGACY_EFFECT_KEYS} from './legacy-assets.mjs';
@@ -60,14 +60,14 @@ function mountTerrainGroundGlow(currentSceneInstance,currentMapRecord,currentEff
  return {destroy(){currentSceneInstance.events.off('update',renderTerrainGroundPulse);for(const currentTileGraphic of currentTileGraphics)currentTileGraphic.destroy();}};
 }
 function mountTerrainGlowSprite(currentSceneInstance,currentMapRecord,currentEffectRecord,currentAnchorScreen){
- const currentFogEnabled=currentEffectRecord.kind==='fog';
+ const currentFogEnabled=currentEffectRecord.kind===TERRAIN_EFFECT_KIND.fog;
  const currentHostSprite=currentAnchorScreen.hostSprite;
  const currentHostRecord=currentMapRecord.objects?.find(currentObjectRecord=>currentObjectRecord.id===currentEffectRecord.objectId);
  const currentMushroomProfile=currentMapRecord.effectProfiles?.[currentHostRecord?.textureKey];
  const currentSwarmProfile=currentEffectRecord.version===2?currentMapRecord.effectProfiles?.[currentEffectRecord.kind]:null;
  if(currentFogEnabled&&!currentSwarmProfile)throw Error('안개 이펙트 정렬 원장이 없습니다.');
  const keys=currentMapRecord.effectTextureKeys??LEGACY_EFFECT_KEYS;
- const currentSheetProfile=currentSwarmProfile??currentMushroomProfile??(currentEffectRecord.version===2?{key:currentEffectRecord.kind==='moths'?keys.moths:keys.fireflies,width:1,height:1,alpha:1}:currentEffectRecord.objectId?{...TERRAIN_GLOW_CAP_PROFILE,key:keys.cap}:{...TERRAIN_GLOW_AREA_PROFILE,key:keys.area});
+ const currentSheetProfile=currentSwarmProfile??currentMushroomProfile??(currentEffectRecord.version===2?{key:currentEffectRecord.kind===TERRAIN_EFFECT_KIND.moths?keys.moths:keys.fireflies,width:1,height:1,alpha:1}:currentEffectRecord.objectId?{...TERRAIN_GLOW_CAP_PROFILE,key:keys.cap}:{...TERRAIN_GLOW_AREA_PROFILE,key:keys.area});
  if(!currentSceneInstance.textures.exists(currentSheetProfile.key))throw Error('발광 시트가 로드되지 않았습니다: '+currentSheetProfile.key);
  const currentSheetTexture=currentSceneInstance.textures.get(currentSheetProfile.key);
  const currentSourceImage=currentSheetTexture.getSourceImage();
@@ -80,7 +80,7 @@ function mountTerrainGlowSprite(currentSceneInstance,currentMapRecord,currentEff
  }
  const currentGlowSprite=currentSceneInstance.add.image(currentAnchorScreen.x,currentAnchorScreen.y-currentEffectRecord.height*TERRAIN_EFFECT_RENDER_SCALE,currentSheetProfile.key,0);
  currentGlowSprite.setTint(Number.parseInt(currentEffectRecord.color.slice(1),16));
- currentGlowSprite.setBlendMode(currentEffectRecord.version===2&&currentEffectRecord.kind!=='moths'?'NORMAL':'ADD').setAlpha(currentEffectRecord.intensity*currentSheetProfile.alpha);
+ currentGlowSprite.setBlendMode(currentEffectRecord.version===2&&currentEffectRecord.kind!==TERRAIN_EFFECT_KIND.moths?'NORMAL':'ADD').setAlpha(currentEffectRecord.intensity*currentSheetProfile.alpha);
  currentGlowSprite.setDepth(currentFogEnabled?TERRAIN_DEPTH.base+(currentMapRecord.columns+currentMapRecord.rows)*TERRAIN_DEPTH.stride+TERRAIN_DEPTH.overlay:currentAnchorScreen.depth+TERRAIN_GLOW_DEPTH_OFFSET);
  currentGlowSprite.setData('terrainEffectId',currentEffectRecord.id);
  const currentFogNextSprite=currentFogEnabled?currentSceneInstance.add.image(currentAnchorScreen.x,currentAnchorScreen.y-currentEffectRecord.height*TERRAIN_EFFECT_RENDER_SCALE,currentSheetProfile.key,0):null;
@@ -88,7 +88,7 @@ function mountTerrainGlowSprite(currentSceneInstance,currentMapRecord,currentEff
   currentFogNextSprite.setTint(Number.parseInt(currentEffectRecord.color.slice(1),16)).setBlendMode('NORMAL').setDepth(currentGlowSprite.depth+TERRAIN_GLOW_DEPTH_OFFSET).setData('terrainEffectId',currentEffectRecord.id);
  }
  const renderTerrainGlowFrame=()=>{
-  const currentMothSwarmEnabled=currentEffectRecord.version===2&&currentEffectRecord.kind==='moths';
+  const currentMothSwarmEnabled=currentEffectRecord.version===2&&currentEffectRecord.kind===TERRAIN_EFFECT_KIND.moths;
   const currentMothMotion=currentMothSwarmEnabled?sampleMothAnimationFrame(currentSceneInstance.time.now,currentEffectRecord.periodMs,currentEffectRecord.seed):null;
   const currentFogMotion=currentFogEnabled?sampleFogAnimationFrame(currentSceneInstance.time.now,currentEffectRecord.seed):null;
   const currentFrameIndex=currentFogMotion?.frame??currentMothMotion?.frame??sampleEffectAnimationFrame(currentSceneInstance.time.now,currentEffectRecord.seed);
@@ -97,7 +97,7 @@ function mountTerrainGlowSprite(currentSceneInstance,currentMapRecord,currentEff
    currentFogNextSprite.setFrame(currentFogMotion.nextFrame).setAlpha(currentEffectRecord.intensity*currentSheetProfile.alpha*currentFogMotion.mix);
   }
   // 연결된 발광도 시트 전체를 반복 재생한다. 밝기 변화만으로 애니메이션을 대체하지 않는다.
-  const currentAttachedGlow=currentEffectRecord.kind==='glow'&&Boolean(currentEffectRecord.objectId);
+  const currentAttachedGlow=currentEffectRecord.kind===TERRAIN_EFFECT_KIND.glow&&Boolean(currentEffectRecord.objectId);
   currentGlowSprite.setFrame(currentFrameIndex);
   if(currentAttachedGlow)currentGlowSprite.setAlpha(currentEffectRecord.intensity*currentSheetProfile.alpha*(.9+.1*Math.sin(currentSceneInstance.time.now/currentEffectRecord.periodMs*Math.PI*2+currentEffectRecord.seed)));
   if(currentMushroomProfile){
@@ -141,10 +141,10 @@ export function mountTerrainEffectLayer(currentSceneInstance,currentMapRecord,cu
   const currentEffectColor=Number.parseInt(currentEffectRecord.color.slice(1),16);
   const currentAnchorScreen=currentProjectPosition(currentAnchorPosition);
   if(!currentAnchorScreen)throw Error('지형 이펙트 좌표가 맵 밖입니다: '+currentEffectRecord.id);
-  if(currentEffectRecord.kind==='glow'&&!currentEffectRecord.objectId&&currentEffectRecord.height===0){
+  if(currentEffectRecord.kind===TERRAIN_EFFECT_KIND.glow&&!currentEffectRecord.objectId&&currentEffectRecord.height===0){
    currentMountedGraphics.push(mountTerrainGroundGlow(currentSceneInstance,currentMapRecord,currentEffectRecord,currentProjectPosition));continue;
   }
-  if(currentEffectRecord.kind==='glow'||currentEffectRecord.version===2){
+  if(currentEffectRecord.kind===TERRAIN_EFFECT_KIND.glow||currentEffectRecord.version===2){
    // 본체의 실제 앵커·정렬 깊이를 재사용하여 앞쪽 나무를 뚫고 빛이 보이지 않게 한다.
    let currentGlowAnchor={...currentAnchorScreen,depth:TERRAIN_DEPTH.base+(currentAnchorPosition.column+currentAnchorPosition.row)*TERRAIN_DEPTH.stride+TERRAIN_DEPTH.overlay};
    if(currentEffectRecord.objectId){

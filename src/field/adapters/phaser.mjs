@@ -3,8 +3,8 @@ import {cacheStaticGraphicBounds} from './static-graphics.mjs';
 import {RENDER_DATA, FIELD_HEIGHT_CHANGE_STYLE, TERRAIN_DEPTH, TERRAIN_MATERIAL_BOUNDARY_ENABLED, resolveMapRenderOptions, BILLBOARD_RENDER_SCALE, FIELD_ELEVATION_EDGE_STYLE, FIELD_GROUND_EDGE_STYLE, FIELD_MESH_BOUNDARY_STYLE, FIELD_SAFE_TOWER_PROFILE, FIELD_SAFE_AURA_PROFILE, resolveFieldActorContactShadow} from '../../core/render-constants.mjs';
 import {LEGACY_TOWER_TEXTURE} from './legacy-assets.mjs';
 import {readGroundSurfaceHeight, FIELD_RENDER_METRICS, rotateSurfacePosition, readSurfaceHeight, findSurfaceStair} from '../../surface/field-surface.mjs';
-import {FIELD_QUAD_TRIANGLES, FIELD_CELL_CORNERS, FIELD_BOUNDARY_NEIGHBORS, resolveFieldSurfaceDepth, buildFieldCellGeometry, buildFieldPanelVertices, buildFieldElevationEdges, buildFieldMaterialEdges, buildFieldRoadEdges, buildFieldCliffEdges, buildFieldCliffTextureLayers, resolveTerrainAmbientTint, resolveFieldAuraUvs} from '../terrain.mjs';
-import {FIELD_SCENERY_KIND, resolveBillboardGroundDepth, resolveBillboardIntersectionOffset, resolveBillboardAnchorOffset, resolveBillboardDepthOffset, BILLBOARD_FRONT_DEPTH_OFFSET, BILLBOARD_ANCHORED_LAYER_OFFSET, resolveFieldSceneryPlacement} from '../placement.mjs';
+import {FIELD_FACE_KIND, FIELD_QUAD_TRIANGLES, FIELD_CELL_CORNERS, FIELD_BOUNDARY_NEIGHBORS, resolveFieldSurfaceDepth, buildFieldCellGeometry, buildFieldPanelVertices, buildFieldElevationEdges, buildFieldMaterialEdges, buildFieldRoadEdges, buildFieldCliffEdges, buildFieldCliffTextureLayers, resolveTerrainAmbientTint, resolveFieldAuraUvs} from '../terrain.mjs';
+import {TILE_INTERSECTION, usesTileAnchor, FIELD_SCENERY_KIND, resolveBillboardGroundDepth, resolveBillboardIntersectionOffset, resolveBillboardAnchorOffset, resolveBillboardDepthOffset, BILLBOARD_FRONT_DEPTH_OFFSET, BILLBOARD_ANCHORED_LAYER_OFFSET, resolveFieldSceneryPlacement} from '../placement.mjs';
 import {BILLBOARD_SHADOW_PROFILE, buildBillboardShadowPolygon, clipBillboardShadowPolygon, buildBillboardShadowLayers, buildBuildingShadowLayers} from '../shadows.mjs';
 import {FIELD_OCCLUSION_ALPHA, shouldFadeFieldOccluder, FIELD_OCCLUSION_SAMPLE_COUNT, FIELD_OCCLUSION_ALPHA_THRESHOLD, containsFieldOcclusionPoint} from '../occlusion.mjs';
 import {readFieldFrameAlpha} from './pixels.mjs';
@@ -74,11 +74,11 @@ export function drawFieldCellObjects(currentGameScene,currentCellPosition,curren
  const currentGroundDepth=currentRenderOptions.groundDepth??resolveBillboardGroundDepth(currentCellPosition,currentMapSurface,currentRenderOptions,currentRenderDepth,currentBillboardRecords);
  const currentCellFaces=buildFieldCellGeometry(currentCellPosition,currentMapSurface,currentRenderOptions);
  const currentHasElevation=readSurfaceHeight(currentCellPosition,currentMapSurface)>0;
- const currentTreadCount=currentCellFaces.filter(currentFaceRecord=>currentFaceRecord.kind==='tread').length;
+ const currentTreadCount=currentCellFaces.filter(currentFaceRecord=>currentFaceRecord.kind===FIELD_FACE_KIND.tread).length;
  const currentRenderObjects=[];
  for(const [currentFaceIndex,currentFaceRecord] of currentCellFaces.entries()){
-  const currentFaceDepth=(currentFaceRecord.kind==='ground'?currentGroundDepth:currentRenderDepth)+currentFaceIndex/(currentCellFaces.length+1);
-  if(currentFaceRecord.kind==='bridge'){
+  const currentFaceDepth=(currentFaceRecord.kind===FIELD_FACE_KIND.ground?currentGroundDepth:currentRenderDepth)+currentFaceIndex/(currentCellFaces.length+1);
+  if(currentFaceRecord.kind===FIELD_FACE_KIND.bridge){
    if(!currentGameScene.textures.exists(currentFaceRecord.textureKey))throw Error('교량 스프라이트 누락: '+currentFaceRecord.textureKey);
    const currentBridgeDepth=currentFaceRecord.depthAnchor
     ?Math.max(currentRenderDepth,resolveFieldSurfaceDepth(currentFaceRecord.depthAnchor,currentMapSurface,currentRenderOptions))+currentFaceRecord.structureLayer
@@ -91,7 +91,7 @@ export function drawFieldCellObjects(currentGameScene,currentCellPosition,curren
   }
   const currentTextureKey=currentTextureKeys[currentFaceRecord.kind];
   if(!currentGameScene.textures.exists(currentTextureKey))throw Error('필드 텍스처 누락: '+currentTextureKey);
-  if(currentFaceRecord.kind==='cliff'){
+  if(currentFaceRecord.kind===FIELD_FACE_KIND.cliff){
    const currentSourceImage=currentGameScene.textures.get(currentTextureKey).getSourceImage();
    const currentWallLayers=buildFieldCliffTextureLayers(currentFaceRecord.points,currentSourceImage.width,currentSourceImage.height);
    for(const currentWallLayer of currentWallLayers){
@@ -100,15 +100,15 @@ export function drawFieldCellObjects(currentGameScene,currentCellPosition,curren
     currentRenderObjects.push(currentWallPanel);
    }
   }else{
-   const currentUvCorners=currentFaceRecord.kind==='tread'?[0,0,1/currentTreadCount,0,1/currentTreadCount,1,0,1]:undefined;
+   const currentUvCorners=currentFaceRecord.kind===FIELD_FACE_KIND.tread?[0,0,1/currentTreadCount,0,1/currentTreadCount,1,0,1]:undefined;
    const drawPanel=(key,depth)=>{
-    if(currentFaceRecord.kind==='ground'){
+    if(currentFaceRecord.kind===FIELD_FACE_KIND.ground){
      const image=cachedGroundTile(currentGameScene,currentFaceRecord.points,key,depth,currentRenderOptions,drawFieldTexturePanel);
      if(image)return image;
     }
     return drawFieldTexturePanel(currentGameScene,currentFaceRecord.points,key,depth,currentUvCorners);
    };
-   if(currentFaceRecord.kind==='ground'&&currentTextureKeys.underlay){
+   if(currentFaceRecord.kind===FIELD_FACE_KIND.ground&&currentTextureKeys.underlay){
     const currentUnderlayPanel=drawPanel(currentTextureKeys.underlay,currentFaceDepth);
     if(currentHasElevation)markFieldOcclusionObject(currentUnderlayPanel,currentFaceRecord.points);
     currentRenderObjects.push(currentUnderlayPanel);
@@ -117,9 +117,9 @@ export function drawFieldCellObjects(currentGameScene,currentCellPosition,curren
    if(currentHasElevation)markFieldOcclusionObject(currentTerrainPanel,currentFaceRecord.points);
    currentRenderObjects.push(currentTerrainPanel);
   }
-  if(currentFaceRecord.kind==='tread'||currentFaceRecord.kind==='cliff'){
+  if(currentFaceRecord.kind===FIELD_FACE_KIND.tread||currentFaceRecord.kind===FIELD_FACE_KIND.cliff){
    // 측벽과 디딤면의 경계는 각 면의 깊이를 따라 앞쪽 지형에 가려진다.
-   const currentFaceSegments=currentFaceRecord.kind==='cliff'?buildFieldCliffEdges(currentCellPosition,currentMapSurface,currentFaceRecord.points,currentRenderOptions):currentFaceRecord.points.map((currentStartPoint,currentPointIndex)=>[currentStartPoint,currentFaceRecord.points[(currentPointIndex+1)%currentFaceRecord.points.length]]);
+   const currentFaceSegments=currentFaceRecord.kind===FIELD_FACE_KIND.cliff?buildFieldCliffEdges(currentCellPosition,currentMapSurface,currentFaceRecord.points,currentRenderOptions):currentFaceRecord.points.map((currentStartPoint,currentPointIndex)=>[currentStartPoint,currentFaceRecord.points[(currentPointIndex+1)%currentFaceRecord.points.length]]);
    currentRenderObjects.push(drawFieldElevationOutline(currentGameScene,currentFaceSegments,currentFaceDepth+.002));
   }
   if(currentShowMesh)currentRenderObjects.push(drawFieldMeshBoundary(currentGameScene,currentFaceRecord.points,currentFaceDepth+.002));
@@ -202,12 +202,12 @@ export function drawBillboardContactShadow(currentGameScene,currentObjectRecord,
  const currentShadowRowLength=currentShadowSizeVersion===2?(currentObjectRecord.shadowScaleY??1)*currentRowCount:(currentObjectRecord.shadowScaleY??currentRowCount);
  const currentShadowVersion=currentObjectRecord.shadowCoordinateVersion??1;
  if(![1,2].includes(currentShadowVersion))throw new Error('지원하지 않는 그림자 좌표 버전');
- const currentShadowOrigin=currentShadowVersion===1&&currentObjectRecord.billboardAnchorMode==='tile-intersection'?resolveBillboardIntersectionOffset(currentObjectRecord):{column:(currentColumnCount-1)/2,row:(currentRowCount-1)/2};
+ const currentShadowOrigin=currentShadowVersion===1&&currentObjectRecord.billboardAnchorMode===TILE_INTERSECTION?resolveBillboardIntersectionOffset(currentObjectRecord):{column:(currentColumnCount-1)/2,row:(currentRowCount-1)/2};
  const currentShadowOffset=rotateSurfacePosition({column:currentShadowOrigin.column+(currentObjectRecord.shadowOffsetColumn??0),row:currentShadowOrigin.row+(currentObjectRecord.shadowOffsetRow??0)},currentRenderOptions.rotation??0);
  const currentShadowX=currentScreenPosition.x+(currentShadowOffset.column-currentShadowOffset.row)*currentTileWidth/2-(currentAnchorOffset.column-currentAnchorOffset.row)*currentTileWidth*BILLBOARD_SHADOW_PROFILE.insetRatio;
  const currentShadowY=currentScreenPosition.y+(currentShadowOffset.column+currentShadowOffset.row)*currentTileHeight/2-(currentAnchorOffset.column+currentAnchorOffset.row)*currentTileHeight*BILLBOARD_SHADOW_PROFILE.insetRatio;
  const currentDepthAnchorOffset=resolveBillboardDepthOffset(currentObjectRecord,currentRenderOptions);
- const currentAnchorDepthOffset=['tile-bottom-center','tile-intersection'].includes(currentObjectRecord.billboardAnchorMode)?(currentDepthAnchorOffset.column+currentDepthAnchorOffset.row)*TERRAIN_DEPTH.stride:0;
+ const currentAnchorDepthOffset=usesTileAnchor(currentObjectRecord)?(currentDepthAnchorOffset.column+currentDepthAnchorOffset.row)*TERRAIN_DEPTH.stride:0;
  const currentShadowDepth=currentRenderDepth-currentAnchorDepthOffset-(currentDepthAnchorOffset.column+currentDepthAnchorOffset.row>0?TERRAIN_DEPTH.actor:0)-TERRAIN_DEPTH.overlay+TERRAIN_DEPTH.surface+BILLBOARD_SHADOW_PROFILE.depthOffset;
  const center={x:currentShadowX,y:currentShadowY};
  const outline=buildBillboardShadowPolygon(currentColumnCount,currentRowCount,center,{
@@ -287,7 +287,7 @@ export function drawFieldSceneryObject(currentGameScene,currentObjectRecord,curr
  currentSceneryImage.setData(RENDER_DATA.ground,resolveFieldSceneryPlacement(currentObjectRecord,currentScreenPosition).position);
  const currentContactShadow=drawBillboardContactShadow(currentGameScene,currentObjectRecord,currentScreenPosition,currentRenderDepth,currentRenderOptions);
  if(currentContactShadow)currentSceneryImage.once('destroy',()=>currentContactShadow.destroy());
- return currentSceneryImage.setOrigin(['tile-bottom-center','tile-intersection'].includes(currentObjectRecord.billboardAnchorMode)?.5:currentObjectRecord.anchorX,['tile-bottom-center','tile-intersection'].includes(currentObjectRecord.billboardAnchorMode)?1:currentObjectRecord.anchorY).setScale(currentObjectRecord.displayHeight*currentBillboardScale/currentSceneryImage.height).setDepth(currentRenderDepth);
+ return currentSceneryImage.setOrigin(usesTileAnchor(currentObjectRecord)?.5:currentObjectRecord.anchorX,usesTileAnchor(currentObjectRecord)?1:currentObjectRecord.anchorY).setScale(currentObjectRecord.displayHeight*currentBillboardScale/currentSceneryImage.height).setDepth(currentRenderDepth);
 }
 
 export function drawLayeredFieldBillboard(currentGameScene,currentObjectRecord,currentScreenPosition,currentRenderDepth,currentBillboardScale=1){
@@ -300,7 +300,7 @@ export function drawLayeredFieldBillboard(currentGameScene,currentObjectRecord,c
   const currentFrameName='billboard-'+currentLayerName;
   if(!currentSpriteTexture.has(currentFrameName))currentSpriteTexture.add(currentFrameName,0,currentLayerIndex*currentFrameSize,0,currentFrameSize,currentFrameSize);
   return markFieldOcclusionObject(currentGameScene.add.image(currentScreenPosition.x,currentScreenPosition.y,currentObjectRecord.textureKey,currentFrameName))
-   .setOrigin(['tile-bottom-center','tile-intersection'].includes(currentObjectRecord.billboardAnchorMode)?.5:currentObjectRecord.anchorX,['tile-bottom-center','tile-intersection'].includes(currentObjectRecord.billboardAnchorMode)?1:currentObjectRecord.anchorY).setScale(currentObjectRecord.displayHeight*currentBillboardScale/currentFrameSize)
+   .setOrigin(usesTileAnchor(currentObjectRecord)?.5:currentObjectRecord.anchorX,usesTileAnchor(currentObjectRecord)?1:currentObjectRecord.anchorY).setScale(currentObjectRecord.displayHeight*currentBillboardScale/currentFrameSize)
    .setDepth(currentRenderDepth+currentLayerIndex*(currentObjectRecord.billboardPlacementAnchor?BILLBOARD_ANCHORED_LAYER_OFFSET:BILLBOARD_FRONT_DEPTH_OFFSET))
    .setData(RENDER_DATA.ground,resolveFieldSceneryPlacement(currentObjectRecord,currentScreenPosition).position)
    .setData(RENDER_DATA.depth,currentRenderDepth+currentLayerIndex*(currentObjectRecord.billboardPlacementAnchor?BILLBOARD_ANCHORED_LAYER_OFFSET:BILLBOARD_FRONT_DEPTH_OFFSET));

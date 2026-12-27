@@ -6,6 +6,7 @@ import {FIELD_RENDER_METRICS} from '../core/render-constants.mjs';
 export {FIELD_RENDER_METRICS} from '../core/render-constants.mjs';
 export {findBridgeSurface,canTraverseBridgeEdge,validateBridgeSurfaces} from './terrain-bridges.mjs';
 import {findBridgeSurface} from './terrain-bridges.mjs';
+const PAVED_ROAD_CODE = 'paving';
 export function readSurfaceHeight(currentCellPosition,currentMapSurface){
  if(currentMapSurface.heightSource)return readSurfaceHeight(currentMapSurface.heightSource.position(currentCellPosition),currentMapSurface.heightSource.surface);
  return findBridgeSurface(currentCellPosition,currentMapSurface)?.elevation??readGroundSurfaceHeight(currentCellPosition,currentMapSurface);
@@ -39,7 +40,7 @@ export function readRoadSurfaceVertexHeight(currentCellPosition,currentColumnOff
   return readRoadSurfaceVertexHeight(currentSourceCell,currentSourceVertex.column-currentSourceCell.column,currentSourceVertex.row-currentSourceCell.row,currentMapSurface.heightSource.surface);
  }
  const currentBaseHeight=readGroundSurfaceHeight(currentCellPosition,currentMapSurface);
- const isPavedRoadCell=currentRoadCell=>currentMapSurface.terrainCodes?.[currentMapSurface.terrainRows?.[currentRoadCell.row]?.[currentRoadCell.column]]==='paving';
+ const isPavedRoadCell=currentRoadCell=>currentMapSurface.terrainCodes?.[currentMapSurface.terrainRows?.[currentRoadCell.row]?.[currentRoadCell.column]]===PAVED_ROAD_CODE;
  if(!currentMapSurface.smoothPavedRoads||!isPavedRoadCell(currentCellPosition))return currentBaseHeight;
  const currentVertexHeights=[];
  for(const currentColumnStep of [0,Math.sign(currentColumnOffset)])for(const currentRowStep of [0,Math.sign(currentRowOffset)]){
@@ -50,6 +51,7 @@ export function readRoadSurfaceVertexHeight(currentCellPosition,currentColumnOff
  }
  return currentVertexHeights.reduce((currentHeightSum,currentHeightValue)=>currentHeightSum+currentHeightValue,0)/currentVertexHeights.length;
 }
+
 
 export function buildSurfaceCliffs(currentCellPosition,currentMapSurface,currentRenderOptions){
  if(!currentMapSurface.elevations&&!currentMapSurface.heightSource)return [];

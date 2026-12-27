@@ -1,6 +1,21 @@
 import {LEGACY_BRIDGE_KEYS} from './adapters/legacy-assets.mjs';
 import {enumerateBridgeCells} from '../surface/terrain-bridges.mjs';
 import {projectSurfaceVertex,rotateSurfacePosition,readGroundSurfaceHeight} from '../surface/field-surface.mjs';
+export const BRIDGE_FACE_KIND = 'bridge';
+const FARM_TIMBER_MATERIAL = 'farm-timber';
+const TIMBER_MATERIAL = 'timber';
+const BRIDGE_PANEL = Object.freeze({
+  deck: 'deck', threshold: 'threshold', bearing: 'bearing', vault: 'vault',
+  beam: 'beam', rail: 'rail', cornice: 'cornice', abutment: 'abutment',
+});
+const BRIDGE_TOP_PANELS = new Set([BRIDGE_PANEL.deck, BRIDGE_PANEL.threshold, BRIDGE_PANEL.bearing]);
+
+// 직선형 교량과 목재 아치는 연결부 공용 이미지 대신 재질별 이미지를 쓴다.
+function selectBridgeAtlas(profile, part, material) {
+  if (profile.straight || (part === BRIDGE_PANEL.vault && material === TIMBER_MATERIAL)) return profile;
+  return part in BRIDGE_CONNECTION_ATLAS ? BRIDGE_CONNECTION_ATLAS : profile;
+}
+
 const BRIDGE_HALF_WIDTH=.42;
 const BRIDGE_RAIL_HEIGHT=2.4;
 const BRIDGE_FRONT_RAIL_DEPTH=40;
@@ -33,8 +48,8 @@ function resolveBridgeArchRatio(currentSpanFraction){
 }
 const BRIDGE_CONNECTION_ATLAS=Object.freeze({size:1254,threshold:[0,313],abutment:[317,624],bearing:[628,925],splice:[934,1253],vault:[317,624]});
 const BRIDGE_ATLAS_PROFILES=Object.freeze({
- 'farm-timber':{size:1254,deck:[75,480],beam:[550,645],rail:[690,960],cornice:[1000,1170],abutment:[1000,1170],threshold:[75,480],vault:[1000,1170],thickness:.8,railHeight:3.6,straight:true},
- timber:{size:1254,deck:[17,307],beam:[326,617],rail:[640,892],cornice:[908,1236],abutment:[908,1236],threshold:[17,307],vault:[908,1236],thickness:4},
+ [FARM_TIMBER_MATERIAL]:{size:1254,deck:[75,480],beam:[550,645],rail:[690,960],cornice:[1000,1170],abutment:[1000,1170],threshold:[75,480],vault:[1000,1170],thickness:.8,railHeight:3.6,straight:true},
+ [TIMBER_MATERIAL]:{size:1254,deck:[17,307],beam:[326,617],rail:[640,892],cornice:[908,1236],abutment:[908,1236],threshold:[17,307],vault:[908,1236],thickness:4},
  stone:{size:1254,deck:[17,307],beam:[326,617],rail:[640,892],cornice:[908,1236],abutment:[908,1236],threshold:[17,307],thickness:4},
 });
 export function resolveBridgeTextureKey(currentMaterialName,keys=LEGACY_BRIDGE_KEYS){
@@ -43,7 +58,7 @@ export function resolveBridgeTextureKey(currentMaterialName,keys=LEGACY_BRIDGE_K
  return keys[currentMaterialName];
 }
 export function resolveBridgeTextureKeys(currentMaterialName,keys=LEGACY_BRIDGE_KEYS){
- return currentMaterialName==='farm-timber'?[resolveBridgeTextureKey(currentMaterialName,keys)]:[resolveBridgeTextureKey(currentMaterialName,keys),keys.connection];
+ return currentMaterialName === FARM_TIMBER_MATERIAL?[resolveBridgeTextureKey(currentMaterialName,keys)]:[resolveBridgeTextureKey(currentMaterialName,keys),keys.connection];
 }
 /** 지면과 통행 고도를 유지하고 분할 스프라이트를 보행면·측면·난간에 투영한다. */
 export function buildBridgeCellGeometry(currentCellPosition,currentMapSurface,currentRenderOptions){
@@ -69,9 +84,9 @@ export function buildBridgeCellGeometry(currentCellPosition,currentMapSurface,cu
  const keys=currentMapSurface.bridgeTextureKeys??currentMapSurface.heightSource?.surface.bridgeTextureKeys??LEGACY_BRIDGE_KEYS;
  const currentBridgeFaces=[];
  const appendBridgePanel=(currentPanelPart,currentPanelPoints,currentDepthOffset=0,currentStartU=0,currentEndU=1)=>{
-  const currentPanelAtlas=currentAtlasProfile.straight?currentAtlasProfile:currentPanelPart==='vault'&&currentBridgeRecord.material==='timber'?currentAtlasProfile:currentPanelPart in BRIDGE_CONNECTION_ATLAS?BRIDGE_CONNECTION_ATLAS:currentAtlasProfile;
+  const currentPanelAtlas = selectBridgeAtlas(currentAtlasProfile, currentPanelPart, currentBridgeRecord.material);
   const [currentTopPixel,currentBottomPixel]=currentPanelAtlas[currentPanelPart];
-  currentBridgeFaces.push({kind:'bridge',part:currentPanelPart,top:currentPanelPart==='deck'||currentPanelPart==='threshold'||currentPanelPart==='bearing',textureKey:currentPanelAtlas===BRIDGE_CONNECTION_ATLAS?keys.connection:keys[currentBridgeRecord.material],depthOffset:currentDepthOffset,points:currentPanelPoints,uvCorners:[currentStartU,currentTopPixel/currentPanelAtlas.size,currentEndU,currentTopPixel/currentPanelAtlas.size,currentEndU,currentBottomPixel/currentPanelAtlas.size,currentStartU,currentBottomPixel/currentPanelAtlas.size]});
+  currentBridgeFaces.push({kind:BRIDGE_FACE_KIND,part:currentPanelPart,top:BRIDGE_TOP_PANELS.has(currentPanelPart),textureKey:currentPanelAtlas===BRIDGE_CONNECTION_ATLAS?keys.connection:keys[currentBridgeRecord.material],depthOffset:currentDepthOffset,points:currentPanelPoints,uvCorners:[currentStartU,currentTopPixel/currentPanelAtlas.size,currentEndU,currentTopPixel/currentPanelAtlas.size,currentEndU,currentBottomPixel/currentPanelAtlas.size,currentStartU,currentBottomPixel/currentPanelAtlas.size]});
  };
  if(currentCellIndex===0||currentCellIndex===currentBridgeCells.length-1){
   const currentContactDirection=currentCellIndex===0?1:-1;
@@ -86,15 +101,15 @@ export function buildBridgeCellGeometry(currentCellPosition,currentMapSurface,cu
   const currentInnerBankHeight=currentInnerHeight-BRIDGE_ARCH_BANK_INSET;
   const currentWingInnerOffset=currentContactOffset-currentContactDirection*BRIDGE_CONTACT_WING_LENGTH;
   // 진입 문턱은 길 위에 낮게 놓고 구조 기초는 보 밑에서 시작한다.
-  appendBridgePanel('threshold',[projectBridgeVertex(currentThresholdOffset,-BRIDGE_APPROACH_WIDTH,currentInnerHeight+BRIDGE_THRESHOLD_LIFT),projectBridgeVertex(currentInnerOffset,-BRIDGE_APPROACH_WIDTH,currentInnerHeight+BRIDGE_THRESHOLD_LIFT),projectBridgeVertex(currentInnerOffset,BRIDGE_APPROACH_WIDTH,currentInnerHeight+BRIDGE_THRESHOLD_LIFT),projectBridgeVertex(currentThresholdOffset,BRIDGE_APPROACH_WIDTH,currentInnerHeight+BRIDGE_THRESHOLD_LIFT)],1);
+  appendBridgePanel(BRIDGE_PANEL.threshold,[projectBridgeVertex(currentThresholdOffset,-BRIDGE_APPROACH_WIDTH,currentInnerHeight+BRIDGE_THRESHOLD_LIFT),projectBridgeVertex(currentInnerOffset,-BRIDGE_APPROACH_WIDTH,currentInnerHeight+BRIDGE_THRESHOLD_LIFT),projectBridgeVertex(currentInnerOffset,BRIDGE_APPROACH_WIDTH,currentInnerHeight+BRIDGE_THRESHOLD_LIFT),projectBridgeVertex(currentThresholdOffset,BRIDGE_APPROACH_WIDTH,currentInnerHeight+BRIDGE_THRESHOLD_LIFT)],1);
   // 흙이 섞인 가장자리는 육지 쪽, 다듬은 포장은 다리 쪽으로 배치한다.
   if(!currentAtlasProfile.straight)currentBridgeFaces[currentBridgeFaces.length-1].uvCorners=[0,0,0,313/1254,1,313/1254,1,0];
   // 육지 쪽 폭을 넓히고 기존 진입 고도 차이를 연속 경사면으로 연결한다.
-  appendBridgePanel('deck',[projectBridgeVertex(currentInnerOffset,-BRIDGE_APPROACH_WIDTH,currentInnerHeight),projectBridgeVertex(currentContactOffset,-BRIDGE_HALF_WIDTH,0),projectBridgeVertex(currentContactOffset,BRIDGE_HALF_WIDTH,0),projectBridgeVertex(currentInnerOffset,BRIDGE_APPROACH_WIDTH,currentInnerHeight)],1,0,BRIDGE_APPROACH_LENGTH);
+  appendBridgePanel(BRIDGE_PANEL.deck,[projectBridgeVertex(currentInnerOffset,-BRIDGE_APPROACH_WIDTH,currentInnerHeight),projectBridgeVertex(currentContactOffset,-BRIDGE_HALF_WIDTH,0),projectBridgeVertex(currentContactOffset,BRIDGE_HALF_WIDTH,0),projectBridgeVertex(currentInnerOffset,BRIDGE_APPROACH_WIDTH,currentInnerHeight)],1,0,BRIDGE_APPROACH_LENGTH);
   // 수면 방향의 전면과 양쪽 날개벽으로 교대를 지형 안에 정착시킨다.
   const currentContactView=rotateSurfacePosition({column:currentAlongColumn*currentContactDirection,row:currentAlongRow*currentContactDirection},currentRenderOptions.rotation??0);
   if(currentContactView.column+currentContactView.row>0)
-  appendBridgePanel('abutment',[projectBridgeVertex(currentContactOffset,-BRIDGE_HALF_WIDTH,currentBankTopHeight),projectBridgeVertex(currentContactOffset,BRIDGE_HALF_WIDTH,currentBankTopHeight),projectBridgeVertex(currentContactOffset,BRIDGE_HALF_WIDTH,currentFoundationHeight),projectBridgeVertex(currentContactOffset,-BRIDGE_HALF_WIDTH,currentFoundationHeight)]);
+  appendBridgePanel(BRIDGE_PANEL.abutment,[projectBridgeVertex(currentContactOffset,-BRIDGE_HALF_WIDTH,currentBankTopHeight),projectBridgeVertex(currentContactOffset,BRIDGE_HALF_WIDTH,currentBankTopHeight),projectBridgeVertex(currentContactOffset,BRIDGE_HALF_WIDTH,currentFoundationHeight),projectBridgeVertex(currentContactOffset,-BRIDGE_HALF_WIDTH,currentFoundationHeight)]);
   for(const currentSideDirection of [-1,1]){
    const currentAcrossOffset=currentSideDirection*BRIDGE_HALF_WIDTH;
    const currentInnerAcross=currentSideDirection*BRIDGE_APPROACH_WIDTH;
@@ -102,9 +117,9 @@ export function buildBridgeCellGeometry(currentCellPosition,currentMapSurface,cu
    // 육지 내부의 날개벽은 지형 위로 투영하지 않는다. 노출된 높이만 남긴다.
    const currentWingBottomHeight=Math.max(currentFoundationHeight,currentGroundElevation-currentBridgeRecord.elevation);
    if(Math.max(currentInnerBankHeight,currentBankTopHeight)>currentWingBottomHeight){
-    appendBridgePanel('abutment',[projectBridgeVertex(currentWingInnerOffset,currentInnerAcross,Math.max(currentInnerBankHeight,currentWingBottomHeight)),projectBridgeVertex(currentContactOffset,currentAcrossOffset,Math.max(currentBankTopHeight,currentWingBottomHeight)),projectBridgeVertex(currentContactOffset,currentAcrossOffset,currentWingBottomHeight),projectBridgeVertex(currentWingInnerOffset,currentInnerAcross,currentWingBottomHeight)]);
+    appendBridgePanel(BRIDGE_PANEL.abutment,[projectBridgeVertex(currentWingInnerOffset,currentInnerAcross,Math.max(currentInnerBankHeight,currentWingBottomHeight)),projectBridgeVertex(currentContactOffset,currentAcrossOffset,Math.max(currentBankTopHeight,currentWingBottomHeight)),projectBridgeVertex(currentContactOffset,currentAcrossOffset,currentWingBottomHeight),projectBridgeVertex(currentWingInnerOffset,currentInnerAcross,currentWingBottomHeight)]);
    }
-   appendBridgePanel('rail',[projectBridgeVertex(currentInnerOffset,currentInnerAcross,currentInnerHeight+currentRailHeight),projectBridgeVertex(currentContactOffset,currentAcrossOffset,currentRailHeight),projectBridgeVertex(currentContactOffset,currentAcrossOffset,0),projectBridgeVertex(currentInnerOffset,currentInnerAcross,currentInnerHeight)],currentFrontFacing?BRIDGE_FRONT_RAIL_DEPTH:BRIDGE_REAR_RAIL_DEPTH,0,1-BRIDGE_RAIL_HALF_POST);
+   appendBridgePanel(BRIDGE_PANEL.rail,[projectBridgeVertex(currentInnerOffset,currentInnerAcross,currentInnerHeight+currentRailHeight),projectBridgeVertex(currentContactOffset,currentAcrossOffset,currentRailHeight),projectBridgeVertex(currentContactOffset,currentAcrossOffset,0),projectBridgeVertex(currentInnerOffset,currentInnerAcross,currentInnerHeight)],currentFrontFacing?BRIDGE_FRONT_RAIL_DEPTH:BRIDGE_REAR_RAIL_DEPTH,0,1-BRIDGE_RAIL_HALF_POST);
   }
   // 양안 교대가 보를 받치므로 별도 돌출 받침기둥은 중복 배치하지 않는다.
   {
@@ -121,7 +136,7 @@ export function buildBridgeCellGeometry(currentCellPosition,currentMapSurface,cu
    const currentSpanEnd=currentBridgeCells.length-1.5-currentCellIndex;
    for(const currentAcrossOffset of [-BRIDGE_HALF_WIDTH,BRIDGE_HALF_WIDTH]){
     const currentFrontFacing=currentAcrossOffset*(currentAcrossView.column+currentAcrossView.row)>0;
-    appendBridgePanel('beam',[projectBridgeVertex(currentSpanStart,currentAcrossOffset,0),projectBridgeVertex(currentSpanEnd,currentAcrossOffset,0),projectBridgeVertex(currentSpanEnd,currentAcrossOffset,-currentArchDepthEnd),projectBridgeVertex(currentSpanStart,currentAcrossOffset,-currentArchDepthStart)],0,BRIDGE_ARCH_TEXTURE_INSET,1-BRIDGE_ARCH_TEXTURE_INSET);
+    appendBridgePanel(BRIDGE_PANEL.beam,[projectBridgeVertex(currentSpanStart,currentAcrossOffset,0),projectBridgeVertex(currentSpanEnd,currentAcrossOffset,0),projectBridgeVertex(currentSpanEnd,currentAcrossOffset,-currentArchDepthEnd),projectBridgeVertex(currentSpanStart,currentAcrossOffset,-currentArchDepthStart)],0,BRIDGE_ARCH_TEXTURE_INSET,1-BRIDGE_ARCH_TEXTURE_INSET);
     Object.assign(currentBridgeFaces.at(-1),{depthAnchor:currentStructuralAnchor,structureLayer:currentFrontFacing?BRIDGE_ARCH_FRONT_LAYER:BRIDGE_ARCH_REAR_LAYER});
    }
   }
@@ -136,18 +151,18 @@ export function buildBridgeCellGeometry(currentCellPosition,currentMapSurface,cu
    const currentEndRatio=(currentCellIndex-1+(currentSegmentIndex+1)/BRIDGE_VAULT_CELL_SEGMENTS)/currentBridgeSpan;
    const currentStartHeight=-resolveBridgeSpanDepth(currentStartRatio)*resolveBridgeArchRatio(currentStartRatio);
    const currentEndHeight=-resolveBridgeSpanDepth(currentEndRatio)*resolveBridgeArchRatio(currentEndRatio);
-   appendBridgePanel('vault',[projectBridgeVertex(currentStartAlong,-BRIDGE_HALF_WIDTH,currentStartHeight),projectBridgeVertex(currentEndAlong,-BRIDGE_HALF_WIDTH,currentEndHeight),projectBridgeVertex(currentEndAlong,BRIDGE_HALF_WIDTH,currentEndHeight),projectBridgeVertex(currentStartAlong,BRIDGE_HALF_WIDTH,currentStartHeight)],0,currentStartRatio,currentEndRatio);
+   appendBridgePanel(BRIDGE_PANEL.vault,[projectBridgeVertex(currentStartAlong,-BRIDGE_HALF_WIDTH,currentStartHeight),projectBridgeVertex(currentEndAlong,-BRIDGE_HALF_WIDTH,currentEndHeight),projectBridgeVertex(currentEndAlong,BRIDGE_HALF_WIDTH,currentEndHeight),projectBridgeVertex(currentStartAlong,BRIDGE_HALF_WIDTH,currentStartHeight)],0,currentStartRatio,currentEndRatio);
    Object.assign(currentBridgeFaces.at(-1),{depthAnchor:currentStructuralAnchor,structureLayer:BRIDGE_ARCH_INNER_LAYER});
   }
   // 상판 아래 돌림띠도 재질 프로필의 목재·석재를 사용한다.
   for(const currentAcrossOffset of [-BRIDGE_HALF_WIDTH,BRIDGE_HALF_WIDTH]){
-   appendBridgePanel('cornice',[projectBridgeVertex(-.5,currentAcrossOffset,0),projectBridgeVertex(.5,currentAcrossOffset,0),projectBridgeVertex(.5,currentAcrossOffset,-BRIDGE_ARCH_CORNICE_HEIGHT),projectBridgeVertex(-.5,currentAcrossOffset,-BRIDGE_ARCH_CORNICE_HEIGHT)],1);
+   appendBridgePanel(BRIDGE_PANEL.cornice,[projectBridgeVertex(-.5,currentAcrossOffset,0),projectBridgeVertex(.5,currentAcrossOffset,0),projectBridgeVertex(.5,currentAcrossOffset,-BRIDGE_ARCH_CORNICE_HEIGHT),projectBridgeVertex(-.5,currentAcrossOffset,-BRIDGE_ARCH_CORNICE_HEIGHT)],1);
   }
  }
- appendBridgePanel('deck',[projectBridgeVertex(-.5,-BRIDGE_HALF_WIDTH,0),projectBridgeVertex(.5,-BRIDGE_HALF_WIDTH,0),projectBridgeVertex(.5,BRIDGE_HALF_WIDTH,0),projectBridgeVertex(-.5,BRIDGE_HALF_WIDTH,0)],1);
+ appendBridgePanel(BRIDGE_PANEL.deck,[projectBridgeVertex(-.5,-BRIDGE_HALF_WIDTH,0),projectBridgeVertex(.5,-BRIDGE_HALF_WIDTH,0),projectBridgeVertex(.5,BRIDGE_HALF_WIDTH,0),projectBridgeVertex(-.5,BRIDGE_HALF_WIDTH,0)],1);
  for(const currentAcrossOffset of [-BRIDGE_HALF_WIDTH,BRIDGE_HALF_WIDTH]){
   const currentFrontFacing=currentAcrossOffset*(currentAcrossView.column+currentAcrossView.row)>0;
-  appendBridgePanel('rail',[projectBridgeVertex(-.5,currentAcrossOffset,currentRailHeight),projectBridgeVertex(.5,currentAcrossOffset,currentRailHeight),projectBridgeVertex(.5,currentAcrossOffset,0),projectBridgeVertex(-.5,currentAcrossOffset,0)],currentFrontFacing?BRIDGE_FRONT_RAIL_DEPTH:BRIDGE_REAR_RAIL_DEPTH,BRIDGE_RAIL_HALF_POST,1-BRIDGE_RAIL_HALF_POST);
+  appendBridgePanel(BRIDGE_PANEL.rail,[projectBridgeVertex(-.5,currentAcrossOffset,currentRailHeight),projectBridgeVertex(.5,currentAcrossOffset,currentRailHeight),projectBridgeVertex(.5,currentAcrossOffset,0),projectBridgeVertex(-.5,currentAcrossOffset,0)],currentFrontFacing?BRIDGE_FRONT_RAIL_DEPTH:BRIDGE_REAR_RAIL_DEPTH,BRIDGE_RAIL_HALF_POST,1-BRIDGE_RAIL_HALF_POST);
  }
  return currentBridgeFaces;
 }

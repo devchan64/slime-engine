@@ -1,6 +1,11 @@
 import {rotateSurfacePosition} from '../surface/field-surface.mjs';
 import {resolveFieldActorContactShadow} from '../core/render-constants.mjs';
 
+const CIRCLE_SHADOW = 'circle';
+const RECTANGLE_SHADOW = 'rectangle';
+const AIR_SHADOW = 'air';
+const GROUND_SHADOW = 'ground';
+
 export const BUILDING_SHADOW_CIRCLE_SEGMENTS=48;
 
 export const BILLBOARD_SHADOW_PROFILE=Object.freeze({color:0x18201b,insetRatio:.5,depthOffset:.5,cornerRatio:.35,cornerSteps:6});
@@ -11,8 +16,8 @@ export function buildBillboardShadowPolygon(currentColumnCount,currentRowCount,c
  const currentHalfColumn=currentLayerScale*(currentRenderOptions.shadowScaleX??currentColumnCount)/2;
  const currentHalfRow=currentLayerScale*(currentRenderOptions.shadowScaleY??currentRowCount)/2;
  if(currentRenderOptions.shadowShape!=null){
-  if(!['circle','rectangle'].includes(currentRenderOptions.shadowShape))throw Error('지원하지 않는 그림자 형태');
-  const currentShapePoints=currentRenderOptions.shadowShape==='circle'?Array.from({length:BUILDING_SHADOW_CIRCLE_SEGMENTS},(_,currentPointIndex)=>({column:Math.cos(currentPointIndex*Math.PI*2/BUILDING_SHADOW_CIRCLE_SEGMENTS)*currentHalfColumn,row:Math.sin(currentPointIndex*Math.PI*2/BUILDING_SHADOW_CIRCLE_SEGMENTS)*currentHalfRow})):[{column:-currentHalfColumn,row:-currentHalfRow},{column:currentHalfColumn,row:-currentHalfRow},{column:currentHalfColumn,row:currentHalfRow},{column:-currentHalfColumn,row:currentHalfRow}];
+  if(![CIRCLE_SHADOW,RECTANGLE_SHADOW].includes(currentRenderOptions.shadowShape))throw Error('지원하지 않는 그림자 형태');
+  const currentShapePoints=currentRenderOptions.shadowShape===CIRCLE_SHADOW?Array.from({length:BUILDING_SHADOW_CIRCLE_SEGMENTS},(_,currentPointIndex)=>({column:Math.cos(currentPointIndex*Math.PI*2/BUILDING_SHADOW_CIRCLE_SEGMENTS)*currentHalfColumn,row:Math.sin(currentPointIndex*Math.PI*2/BUILDING_SHADOW_CIRCLE_SEGMENTS)*currentHalfRow})):[{column:-currentHalfColumn,row:-currentHalfRow},{column:currentHalfColumn,row:-currentHalfRow},{column:currentHalfColumn,row:currentHalfRow},{column:-currentHalfColumn,row:currentHalfRow}];
   return currentShapePoints.map(currentShapePoint=>{const currentRotatedPoint=rotateSurfacePosition(currentShapePoint,currentRenderOptions.rotation??0);return {x:currentCenterPoint.x+(currentRotatedPoint.column-currentRotatedPoint.row)*currentRenderOptions.tileWidth/2,y:currentCenterPoint.y+(currentRotatedPoint.column+currentRotatedPoint.row)*currentRenderOptions.tileHeight/2};});
  }
  const currentCornerRadius=Math.min(currentHalfColumn,currentHalfRow)*BILLBOARD_SHADOW_PROFILE.cornerRatio;
@@ -96,12 +101,12 @@ export function buildContactGradientLayers(points,center,start,lengthX,lengthY,o
 export function resolveMonsterFieldShadow(profile, displayHeight) {
  const base=resolveFieldActorContactShadow('contrast');
  const valid=(v,min,max)=>Number.isFinite(v) && v>=min && v<=max;
- if(!profile || !['ground','air'].includes(profile.kind) || !Number.isFinite(displayHeight) || displayHeight<=0 ||
+ if(!profile || ![GROUND_SHADOW,AIR_SHADOW].includes(profile.kind) || !Number.isFinite(displayHeight) || displayHeight<=0 ||
     "offsetX" in profile || "offsetY" in profile ||
     !valid(profile.width,0.05,3) || profile.height!==profile.width/2)
    throw new Error('몬스터 그림자 설정을 확인하세요.');
  const width=displayHeight*profile.width, height=width/2;
- const opacity=profile.kind==='air' ? 0.55 : 1;
+ const opacity=profile.kind===AIR_SHADOW ? 0.55 : 1;
  const coreScale=base.core.width/base.outer.width;
  return {
    color:base.color,

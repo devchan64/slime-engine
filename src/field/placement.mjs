@@ -2,6 +2,13 @@ import {TERRAIN_DEPTH, BILLBOARD_RENDER_SCALE} from '../core/render-constants.mj
 import {FIELD_RENDER_METRICS, projectSurfaceCell, rotateSurfacePosition, readSurfaceHeight} from '../surface/field-surface.mjs';
 import {resolveFieldSurfaceDepth} from './terrain.mjs';
 
+export const TILE_INTERSECTION = 'tile-intersection';
+const TILE_BOTTOM_CENTER = 'tile-bottom-center';
+
+export function usesTileAnchor(record) {
+  return record.billboardAnchorMode === TILE_INTERSECTION || record.billboardAnchorMode === TILE_BOTTOM_CENTER;
+}
+
 export const FIELD_SCENERY_KIND = Object.freeze({
   tower: 'ward-tower',
   billboard: 'billboard',
@@ -39,8 +46,8 @@ export function resolveBillboardGroundDepth(currentCellPosition,currentMapSurfac
   const currentObjectCenter=projectSurfaceCell(currentObjectRecord.position,currentMapSurface,currentRenderOptions);
   const currentObjectPlacement=resolveFieldSceneryPlacement(currentObjectRecord,currentObjectCenter,currentRenderOptions);
   const currentSpriteSize=currentObjectRecord.displayHeight*(currentRenderOptions.billboardScale??BILLBOARD_RENDER_SCALE);
-  const currentSpriteLeft=currentObjectPlacement.screen.x-currentSpriteSize*(['tile-bottom-center','tile-intersection'].includes(currentObjectRecord.billboardAnchorMode)?.5:currentObjectRecord.anchorX);
-  const currentSpriteTop=currentObjectPlacement.screen.y-currentSpriteSize*(['tile-bottom-center','tile-intersection'].includes(currentObjectRecord.billboardAnchorMode)?1:currentObjectRecord.anchorY);
+  const currentSpriteLeft=currentObjectPlacement.screen.x-currentSpriteSize*(usesTileAnchor(currentObjectRecord)?.5:currentObjectRecord.anchorX);
+  const currentSpriteTop=currentObjectPlacement.screen.y-currentSpriteSize*(usesTileAnchor(currentObjectRecord)?1:currentObjectRecord.anchorY);
   if(currentSpriteLeft>currentCellCenter.x+currentRenderOptions.tileWidth/2||currentSpriteLeft+currentSpriteSize<currentCellCenter.x-currentRenderOptions.tileWidth/2||currentSpriteTop>currentCellCenter.y+currentRenderOptions.tileHeight/2||currentSpriteTop+currentSpriteSize<currentCellCenter.y-currentRenderOptions.tileHeight/2)continue;
   const currentObjectDepth=resolveFieldSceneryDepth(currentObjectRecord,currentMapSurface,currentRenderOptions);
   currentGroundDepth=Math.min(currentGroundDepth,currentObjectDepth-1);
@@ -55,12 +62,12 @@ export function resolveBillboardIntersectionOffset(currentObjectRecord){
 }
 
 export function resolveBillboardAnchorOffset(currentObjectRecord){
- if(currentObjectRecord.billboardAnchorMode==='tile-intersection'){
+ if(currentObjectRecord.billboardAnchorMode===TILE_INTERSECTION){
   const currentIntersectionOffset=resolveBillboardIntersectionOffset(currentObjectRecord);
   return {column:currentIntersectionOffset.column+currentObjectRecord.anchorX+currentObjectRecord.anchorY,row:currentIntersectionOffset.row+currentObjectRecord.anchorY-currentObjectRecord.anchorX};
  }
 
- if(['tile-bottom-center','tile-intersection'].includes(currentObjectRecord.billboardAnchorMode)){
+ if(usesTileAnchor(currentObjectRecord)){
   const currentHorizontalOffset=currentObjectRecord.anchorX-.5,currentVerticalOffset=currentObjectRecord.anchorY-.5;
   return {column:currentHorizontalOffset+currentVerticalOffset,row:currentVerticalOffset-currentHorizontalOffset};
  }
@@ -71,7 +78,7 @@ export function resolveBillboardAnchorOffset(currentObjectRecord){
 
 /** 이미지 여백 보정은 제외하고 실제 점유 기준점으로 정렬한다. */
 export function resolveBillboardDepthOffset(currentObjectRecord,currentRenderOptions){
- const currentDepthPosition=currentObjectRecord.billboardAnchorMode==='tile-intersection'?resolveBillboardIntersectionOffset(currentObjectRecord):currentObjectRecord.billboardAnchorMode==='tile-bottom-center'?{column:0,row:0}:resolveBillboardAnchorOffset(currentObjectRecord);
+ const currentDepthPosition=currentObjectRecord.billboardAnchorMode===TILE_INTERSECTION?resolveBillboardIntersectionOffset(currentObjectRecord):currentObjectRecord.billboardAnchorMode===TILE_BOTTOM_CENTER?{column:0,row:0}:resolveBillboardAnchorOffset(currentObjectRecord);
  return rotateSurfacePosition(currentDepthPosition,currentRenderOptions.rotation??0);
 }
 
@@ -103,7 +110,7 @@ export function constrainBillboardTerrainDepth(currentObjectRecord,currentMapSur
  const currentMaximumRow=Math.max(...currentFootprintCorners.map(currentCornerPosition=>currentCornerPosition.row));
  const currentSpriteSize=currentObjectRecord.displayHeight*(currentRenderOptions.billboardScale??BILLBOARD_RENDER_SCALE);
  const currentSpritePosition=resolveFieldSceneryPlacement(currentObjectRecord,projectSurfaceCell(currentOwnerPosition,currentMapSurface,currentRenderOptions),currentRenderOptions).screen;
- const currentCenteredAnchor=['tile-bottom-center','tile-intersection'].includes(currentObjectRecord.billboardAnchorMode);
+ const currentCenteredAnchor=usesTileAnchor(currentObjectRecord);
  const currentSpriteLeft=currentSpritePosition.x-currentSpriteSize*(currentCenteredAnchor?.5:currentObjectRecord.anchorX);
  const currentSpriteTop=currentSpritePosition.y-currentSpriteSize*(currentCenteredAnchor?1:currentObjectRecord.anchorY);
  let currentConstrainedDepth=currentBaseDepth;
@@ -127,7 +134,7 @@ export function constrainBillboardTerrainDepth(currentObjectRecord,currentMapSur
  * 바닥·측벽의 순서는 유지하고 더 높은 지형의 가림은 이후 제약에서 처리한다. */
 export function resolveRaisedContactDepth(currentObjectRecord,currentMapSurface,currentRenderOptions,currentBaseDepth){
  const currentOwnerHeight=readSurfaceHeight(currentObjectRecord.position,currentMapSurface);
- if(currentOwnerHeight<=0||!usesBillboardPlacement(currentObjectRecord)||!['tile-intersection','tile-bottom-center'].includes(currentObjectRecord.billboardAnchorMode))return currentBaseDepth;
+ if(currentOwnerHeight<=0||!usesBillboardPlacement(currentObjectRecord)||!usesTileAnchor(currentObjectRecord))return currentBaseDepth;
  const currentContactOffset=resolveBillboardAnchorOffset(currentObjectRecord);
  const currentContactColumn=currentObjectRecord.position.column+currentContactOffset.column;
  const currentContactRow=currentObjectRecord.position.row+currentContactOffset.row;
@@ -145,7 +152,7 @@ export function resolveRaisedContactDepth(currentObjectRecord,currentMapSurface,
 export function resolveSceneryBaseDepth(currentObjectRecord,currentMapSurface,currentRenderOptions=FIELD_RENDER_METRICS){
  const currentAnchorOffset=resolveBillboardDepthOffset(currentObjectRecord,currentRenderOptions);
  const currentActorSideOffset=currentAnchorOffset.column+currentAnchorOffset.row>0?TERRAIN_DEPTH.actor:0;
- const currentAnchorDepthOffset=['tile-bottom-center','tile-intersection'].includes(currentObjectRecord.billboardAnchorMode)?(currentAnchorOffset.column+currentAnchorOffset.row)*TERRAIN_DEPTH.stride:0;
+ const currentAnchorDepthOffset=usesTileAnchor(currentObjectRecord)?(currentAnchorOffset.column+currentAnchorOffset.row)*TERRAIN_DEPTH.stride:0;
  const currentBaseDepth=resolveFieldSurfaceDepth(currentObjectRecord.position,currentMapSurface,currentRenderOptions)+currentAnchorDepthOffset+TERRAIN_DEPTH.overlay+currentActorSideOffset;
  return constrainBillboardTerrainDepth(currentObjectRecord,currentMapSurface,currentRenderOptions,resolveRaisedContactDepth(currentObjectRecord,currentMapSurface,currentRenderOptions,currentBaseDepth));
 }
@@ -158,7 +165,7 @@ export function measureSceneryOrderBounds(currentObjectRecord,currentMapSurface,
  const currentCornerPositions=[[0,0],[currentColumnCount-1,0],[0,currentRowCount-1],[currentColumnCount-1,currentRowCount-1]].map(([currentColumnOffset,currentRowOffset])=>rotateSurfacePosition({column:currentObjectRecord.position.column+currentColumnOffset,row:currentObjectRecord.position.row+currentRowOffset},currentRenderOptions.rotation??0));
  const currentSpritePoint=resolveFieldSceneryPlacement(currentObjectRecord,projectSurfaceCell(currentObjectRecord.position,currentMapSurface,currentRenderOptions),currentRenderOptions).screen;
  const currentSpriteSize=currentObjectRecord.displayHeight*(currentRenderOptions.billboardScale??BILLBOARD_RENDER_SCALE);
- const currentCenteredAnchor=['tile-intersection','tile-bottom-center'].includes(currentObjectRecord.billboardAnchorMode);
+ const currentCenteredAnchor=usesTileAnchor(currentObjectRecord);
  const currentSpriteLeft=currentSpritePoint.x-currentSpriteSize*(currentCenteredAnchor?.5:currentObjectRecord.anchorX);
  const currentSpriteTop=currentSpritePoint.y-currentSpriteSize*(currentCenteredAnchor?1:currentObjectRecord.anchorY);
  return {minColumn:Math.min(...currentCornerPositions.map(currentCornerPosition=>currentCornerPosition.column)),maxColumn:Math.max(...currentCornerPositions.map(currentCornerPosition=>currentCornerPosition.column)),minRow:Math.min(...currentCornerPositions.map(currentCornerPosition=>currentCornerPosition.row)),maxRow:Math.max(...currentCornerPositions.map(currentCornerPosition=>currentCornerPosition.row)),left:currentSpriteLeft,right:currentSpriteLeft+currentSpriteSize,top:currentSpriteTop,bottom:currentSpriteTop+currentSpriteSize,height:readSurfaceHeight(currentObjectRecord.position,currentMapSurface)};

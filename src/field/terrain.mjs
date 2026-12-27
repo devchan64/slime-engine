@@ -1,7 +1,11 @@
 import {enumerateBridgeCells} from '../surface/terrain-bridges.mjs';
-import {buildBridgeCellGeometry} from './bridge-geometry.mjs';
+import {BRIDGE_FACE_KIND, buildBridgeCellGeometry} from './bridge-geometry.mjs';
 import {readRoadSurfaceVertexHeight, readGroundSurfaceHeight, FIELD_RENDER_METRICS, projectSurfaceCell, projectSurfaceVertex, rotateSurfacePosition, readSurfaceHeight, findSurfaceStair, buildSurfaceCliffs, buildSurfaceStairs} from '../surface/field-surface.mjs';
 import {TERRAIN_DEPTH, FIELD_SAFE_AURA_PROFILE, FIELD_CONNECTION_SHAPE} from '../core/render-constants.mjs';
+
+export const FIELD_FACE_KIND = Object.freeze({
+  ground: 'ground', tread: 'tread', cliff: 'cliff', bridge: BRIDGE_FACE_KIND,
+});
 
 export const FIELD_EDGE_COORDINATE_EPSILON=.000001;
 
@@ -25,14 +29,14 @@ export function resolveFieldSurfaceDepth(currentCellPosition,currentMapSurface,c
 /** 도로·수면 연결 마스크도 양쪽 클라이언트가 동일하게 합성한다. */
 export function buildFieldCellGeometry(currentCellPosition,currentMapSurface,currentRenderOptions=FIELD_RENDER_METRICS){
  const currentStairRecord=findSurfaceStair(currentCellPosition,currentMapSurface);
- if(currentStairRecord)return buildSurfaceStairs(currentStairRecord,currentMapSurface,currentRenderOptions).map(currentFaceRecord=>({...currentFaceRecord,kind:currentFaceRecord.top?'tread':'cliff'}));
+ if(currentStairRecord)return buildSurfaceStairs(currentStairRecord,currentMapSurface,currentRenderOptions).map(currentFaceRecord=>({...currentFaceRecord,kind:currentFaceRecord.top?FIELD_FACE_KIND.tread:FIELD_FACE_KIND.cliff}));
  const currentScreenCenter=projectSurfaceVertex({...currentCellPosition,height:readGroundSurfaceHeight(currentCellPosition,currentMapSurface)*currentRenderOptions.elevationHeight},currentRenderOptions);
  const currentGroundPoints=FIELD_CELL_CORNERS.map(([currentColumnOffset,currentRowOffset])=>{
   const currentWorldOffset=rotateSurfacePosition({column:currentColumnOffset,row:currentRowOffset},-(currentRenderOptions.rotation??0));
   const currentHeightOffset=readRoadSurfaceVertexHeight(currentCellPosition,currentWorldOffset.column,currentWorldOffset.row,currentMapSurface)-readGroundSurfaceHeight(currentCellPosition,currentMapSurface);
   return {x:currentScreenCenter.x+(currentColumnOffset-currentRowOffset)*currentRenderOptions.tileWidth/2,y:currentScreenCenter.y+(currentColumnOffset+currentRowOffset)*currentRenderOptions.tileHeight/2-currentHeightOffset*currentRenderOptions.elevationHeight};
  });
- return [...buildSurfaceCliffs(currentCellPosition,currentMapSurface,currentRenderOptions).map(currentFacePoints=>({points:currentFacePoints,top:false,kind:'cliff'})),{points:currentGroundPoints,top:true,kind:'ground'},...buildBridgeCellGeometry(currentCellPosition,currentMapSurface,currentRenderOptions)];
+ return [...buildSurfaceCliffs(currentCellPosition,currentMapSurface,currentRenderOptions).map(currentFacePoints=>({points:currentFacePoints,top:false,kind:FIELD_FACE_KIND.cliff})),{points:currentGroundPoints,top:true,kind:FIELD_FACE_KIND.ground},...buildBridgeCellGeometry(currentCellPosition,currentMapSurface,currentRenderOptions)];
 }
 
 /** 렌더링 메시의 Y축은 위쪽이다. 화면 좌표를 이 경계에서 한 번만 반전한다. */

@@ -1,10 +1,12 @@
 const TERRAIN_MAXIMUM_ELEVATION=20;
 import {enumerateBridgeCells, validateBridgeSurfaces} from './terrain-bridges.mjs';
 
+const GROUND_SURFACE_ID = 'ground';
+
 const LAYERED_CARDINAL_OFFSETS = [[0,-1],[-1,0],[1,0],[0,1]];
 const LAYERED_MINIMUM_CLEARANCE = 2;
 export function layeredPositionKey(currentCellPosition){
- return `${currentCellPosition.column},${currentCellPosition.row},${currentCellPosition.surfaceId??'ground'}`;
+ return `${currentCellPosition.column},${currentCellPosition.row},${currentCellPosition.surfaceId??GROUND_SURFACE_ID}`;
 }
 /** 기존 단층 맵과 독립된 보행면 그래프. 입력은 지면 차단 목록을 보존한다. */
 export function buildLayeredTraversal(currentMapSurface){
@@ -21,9 +23,9 @@ export function buildLayeredTraversal(currentMapSurface){
   currentBlockedKeys.add(currentPositionKey);
  }
  const addSurfaceNode=(currentCellPosition,currentSurfaceHeight)=>currentSurfaceNodes.set(layeredPositionKey(currentCellPosition),{position:Object.freeze(currentCellPosition),height:currentSurfaceHeight,edges:new Set()});
- for(let currentRowIndex=0;currentRowIndex<currentMapSurface.rows;currentRowIndex++)for(let currentColumnIndex=0;currentColumnIndex<currentMapSurface.columns;currentColumnIndex++)addSurfaceNode({column:currentColumnIndex,row:currentRowIndex,surfaceId:'ground'},currentMapSurface.elevations[currentRowIndex][currentColumnIndex]);
+ for(let currentRowIndex=0;currentRowIndex<currentMapSurface.rows;currentRowIndex++)for(let currentColumnIndex=0;currentColumnIndex<currentMapSurface.columns;currentColumnIndex++)addSurfaceNode({column:currentColumnIndex,row:currentRowIndex,surfaceId:GROUND_SURFACE_ID},currentMapSurface.elevations[currentRowIndex][currentColumnIndex]);
  for(const currentBridgeRecord of currentMapSurface.bridges??[]){
-  if(currentBridgeRecord.id==='ground')throw Error('ground는 지면 예약 ID입니다.');
+  if(currentBridgeRecord.id===GROUND_SURFACE_ID)throw Error('ground는 지면 예약 ID입니다.');
   for(const currentCellPosition of enumerateBridgeCells(currentBridgeRecord).slice(1,-1)){
    if(!currentBlockedKeys.has(layeredPositionKey(currentCellPosition))&&currentBridgeRecord.elevation-currentMapSurface.elevations[currentCellPosition.row][currentCellPosition.column]<LAYERED_MINIMUM_CLEARANCE)throw Error('통행 가능한 다리 아래에는 고도 2 이상의 여유가 필요합니다.');
    addSurfaceNode({...currentCellPosition,surfaceId:currentBridgeRecord.id},currentBridgeRecord.elevation);
@@ -35,11 +37,11 @@ export function buildLayeredTraversal(currentMapSurface){
   const currentStartNode=currentSurfaceNodes.get(currentStartKey),currentEndNode=currentSurfaceNodes.get(currentEndKey);
   if(currentStartNode&&currentEndNode&&Math.abs(currentStartNode.height-currentEndNode.height)<=1){currentStartNode.edges.add(currentEndKey);currentEndNode.edges.add(currentStartKey);}
  };
- for(const currentSurfaceNode of currentSurfaceNodes.values())if(currentSurfaceNode.position.surfaceId==='ground')for(const [currentColumnOffset,currentRowOffset] of LAYERED_CARDINAL_OFFSETS)connectSurfaceNodes(currentSurfaceNode.position,{column:currentSurfaceNode.position.column+currentColumnOffset,row:currentSurfaceNode.position.row+currentRowOffset});
+ for(const currentSurfaceNode of currentSurfaceNodes.values())if(currentSurfaceNode.position.surfaceId===GROUND_SURFACE_ID)for(const [currentColumnOffset,currentRowOffset] of LAYERED_CARDINAL_OFFSETS)connectSurfaceNodes(currentSurfaceNode.position,{column:currentSurfaceNode.position.column+currentColumnOffset,row:currentSurfaceNode.position.row+currentRowOffset});
  for(const currentBridgeRecord of currentMapSurface.bridges??[]){
   const currentBridgeCells=enumerateBridgeCells(currentBridgeRecord);
   if([currentBridgeCells[0],currentBridgeCells.at(-1)].some(currentCellPosition=>!currentSurfaceNodes.has(layeredPositionKey(currentCellPosition))))throw Error('다리 진입점은 통행 가능한 지면이어야 합니다.');
-  const currentBridgePositions=currentBridgeCells.map((currentCellPosition,currentCellIndex)=>({...currentCellPosition,surfaceId:currentCellIndex===0||currentCellIndex===currentBridgeCells.length-1?'ground':currentBridgeRecord.id}));
+  const currentBridgePositions=currentBridgeCells.map((currentCellPosition,currentCellIndex)=>({...currentCellPosition,surfaceId:currentCellIndex===0||currentCellIndex===currentBridgeCells.length-1?GROUND_SURFACE_ID:currentBridgeRecord.id}));
   for(let currentCellIndex=1;currentCellIndex<currentBridgePositions.length;currentCellIndex++)connectSurfaceNodes(currentBridgePositions[currentCellIndex-1],currentBridgePositions[currentCellIndex]);
  }
  const requireSurfaceNode=currentCellPosition=>{
