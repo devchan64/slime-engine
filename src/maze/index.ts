@@ -1,4 +1,12 @@
 import {scheduleFrame, cancelFrame} from './adapters/browser.js';
+const CUE = {
+  appear: 'appear', face: 'face', motion: 'motion',
+  moveVisual: 'moveVisual', disappear: 'disappear', camera: 'camera',
+} as const;
+const DEFAULT_DIRECTION = 'right';
+const IDLE_CLIP = 'idle';
+const WALK_CLIP = 'walk';
+
 type Point = [number, number];
 type Facing = 'left' | 'right';
 type Cue = {durationMs?:number} & (
@@ -36,29 +44,30 @@ export function sampleMazeStage(stage:MazeStage, elapsedMs:number) {
   const actors = new Map<string,MazeActor>();
   let camera = stage.camera;
   function apply(cue:Cue, progress:number) {
-    if (cue.op==='camera' || cue.op==='appear') {
-      const anchor = stage.anchors[cue.op==='camera' ? cue.focus : cue.anchor];
+    if (cue.op === CUE.camera || cue.op === CUE.appear) {
+      const anchorId = cue.op === CUE.camera ? cue.focus : cue.anchor;
+      const anchor = stage.anchors[anchorId];
       if (!anchor) throw Error('미로 연출 기준점 누락');
-      if (cue.op==='camera') camera = interpolate(camera,anchor,progress);
-      else actors.set(cue.actor,{name:cue.actor,position:anchor,direction:cue.direction??'right',clip:'idle',opacity:progress});
+      if (cue.op === CUE.camera) camera = interpolate(camera,anchor,progress);
+      else actors.set(cue.actor,{name:cue.actor,position:anchor,direction:cue.direction ?? DEFAULT_DIRECTION,clip:IDLE_CLIP,opacity:progress});
       return;
     }
     const actor = actors.get(cue.actor);
     if (!actor) throw Error('미로 배우 등장 누락 '+cue.actor);
     switch (cue.op) {
-      case 'face': actor.direction=cue.direction; break;
-      case 'motion': actor.clip=progress<1 ? cue.clip : 'idle'; break;
-      case 'disappear':
+      case CUE.face: actor.direction=cue.direction; break;
+      case CUE.motion: actor.clip=progress<1 ? cue.clip : IDLE_CLIP; break;
+      case CUE.disappear:
         if (progress===1) actors.delete(cue.actor);
         else actor.opacity=1-progress;
         break;
-      case 'moveVisual': {
+      case CUE.moveVisual: {
         const path=stage.paths[cue.path];
         if (!path?.length) throw Error('미로 경로 누락 '+cue.path);
         const distance=progress*path.length;
         const index=Math.min(Math.floor(distance),path.length-1);
         actor.position=interpolate(index ? path[index-1] : actor.position,path[index],distance-index);
-        actor.clip=progress<1 ? 'walk' : 'idle';
+        actor.clip=progress<1 ? WALK_CLIP : IDLE_CLIP;
         break;
       }
     }

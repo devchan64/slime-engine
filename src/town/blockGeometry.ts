@@ -6,14 +6,25 @@ export type TerrainBlockRecord = {id:string;column:number;row:number;layer:numbe
 export type BlockVertexPoint = {column:number;row:number;height:number};
 /** 순서가 있는 블록 꼭짓점과 벽·지붕 재질 및 윗면 여부. */
 export type BlockSurfaceFace = {vertices:BlockVertexPoint[];material:'wall'|'roof';top:boolean};
+const RAMP_SHAPE = 'ramp';
+const BLOCK_SHAPES = ['full', RAMP_SHAPE];
+const RAMP_HIGH_SIDES: readonly TerrainBlockRecord['highSide'][] = ['north', 'south', 'east', 'west'];
 const BLOCK_LAYER_HEIGHT = 60;
 const BLOCK_CORNER_OFFSETS = [[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]];
 const BLOCK_NEIGHBOR_OFFSETS = [[0,-1],[1,0],[0,1],[-1,0]];
 const BLOCK_HEIGHT_EPSILON = 0.00001;
+function hasValidBlockGeometry(block: TerrainBlockRecord): boolean {
+  if (!BLOCK_SHAPES.includes(block.shape)) return false;
+  const dimensions = [block.column, block.row, block.layer, block.offsetHeight, block.height];
+  if (!dimensions.every(Number.isInteger)) return false;
+  if (block.height !== BLOCK_LAYER_HEIGHT || block.offsetHeight !== 0) return false;
+  return block.shape !== RAMP_SHAPE || RAMP_HIGH_SIDES.includes(block.highSide);
+}
+
 /** 블록 내부의 상대 열·행으로 평면 또는 경사면의 높이를 구한다. */
 export function resolveBlockSurfaceHeight(currentBlockRecord:TerrainBlockRecord,currentLocalColumn:number,currentLocalRow:number) {
  const currentBaseHeight=currentBlockRecord.layer*BLOCK_LAYER_HEIGHT+currentBlockRecord.offsetHeight;
- if(currentBlockRecord.shape!=='ramp')return currentBaseHeight+currentBlockRecord.height;
+ if(currentBlockRecord.shape !== RAMP_SHAPE)return currentBaseHeight+currentBlockRecord.height;
  const currentSlopeRatio={east:currentLocalColumn,west:1-currentLocalColumn,south:currentLocalRow,north:1-currentLocalRow}[currentBlockRecord.highSide!];
  return currentBaseHeight+currentBlockRecord.height*currentSlopeRatio;
 }
@@ -35,7 +46,9 @@ export function buildBlockSurfaceFaces(currentBlockRecords:TerrainBlockRecord[])
  const currentCellIndex=new Map<string,TerrainBlockRecord[]>();
  const currentIdentifierSet=new Set<string>();
  for(const currentBlockRecord of currentBlockRecords) {
-  if(currentIdentifierSet.has(currentBlockRecord.id)||!['full','ramp'].includes(currentBlockRecord.shape)||![currentBlockRecord.column,currentBlockRecord.row,currentBlockRecord.layer,currentBlockRecord.offsetHeight,currentBlockRecord.height].every(Number.isInteger)||currentBlockRecord.height!==BLOCK_LAYER_HEIGHT||currentBlockRecord.offsetHeight!==0||(currentBlockRecord.shape==='ramp'&&!['north','south','east','west'].includes(currentBlockRecord.highSide!)))throw new Error('잘못된 블록 데이터');
+  if (currentIdentifierSet.has(currentBlockRecord.id) || !hasValidBlockGeometry(currentBlockRecord)) {
+    throw new Error('잘못된 블록 데이터');
+  }
   currentIdentifierSet.add(currentBlockRecord.id);
   const currentCellKey=`${currentBlockRecord.column},${currentBlockRecord.row}`;
   currentCellIndex.set(currentCellKey,[...(currentCellIndex.get(currentCellKey)??[]),currentBlockRecord]);

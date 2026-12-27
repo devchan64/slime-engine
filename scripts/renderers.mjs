@@ -10,8 +10,9 @@ const phaser = require('phaser/package.json');
 const dimensions = ['MAP_DEFAULT_ZOOM','MAP_TILE_WIDTH','MAP_TILE_HEIGHT','TOWN_TILE_WIDTH',
   'TOWN_TILE_HEIGHT','HUMAN_BODY_HEIGHT','MAP_ELEVATION_HEIGHT','MAP_BASE_THICKNESS',
   'BUILDING_RENDER_BLOCK_HEIGHT','HUMAN_REST_HEIGHT_RATIO'];
+const FIELD_RENDERER_KIND = 'field';
 const entryNames = {
-  field: ['field-renderer.mjs','town-renderer.mjs','game-render-profile.mjs'],
+  [FIELD_RENDERER_KIND]: ['field-renderer.mjs','town-renderer.mjs','game-render-profile.mjs'],
   battle: ['battle-renderer.mjs'],
 };
 
@@ -95,7 +96,7 @@ export async function buildRenderer({build, kind, version, output, entries}) {
     `engine_version: '${engine.version}'`, 'adapter_repository: slime-frontend',
     `adapter_path: packages/${kind}-renderer`
   ];
-  if (kind === 'field') {
+  if (kind === FIELD_RENDERER_KIND) {
     const runtime = dirname(require.resolve('phaser/package.json'));
     await bundle('phaser.mjs', {entry:join(runtime,'dist/phaser.esm.js')});
     await emit('LICENSE.phaser.md',await readFile(join(runtime,'LICENSE.md')));
