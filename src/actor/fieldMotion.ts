@@ -1,17 +1,19 @@
-import {sampleGroundSegment, resumeWalkingPhase, calculateTileMovementProgress} from './movementTransition.js';
+import {sampleWalkingContact, resumeWalkingPhase, sampleGroundSegment, walkingProgress, walkingStops} from './movementTransition.js';
 import {screenFacing, type WorldFacing} from './facing.js';
 import type {SurfacePosition as Position} from '@slime/engine/surface';
 type Point = {x:number;y:number;depth:number};
 /** 안정적인 개체 ID와 서버 확정 셀, 투영된 발 위치 및 깊이. */
 export type FieldActor = {id:string;cell:Position;point:Point;serverWorldFacing?:WorldFacing};
-type Track = FieldActor & {movementPathPoints:Point[];segmentWorldFacings:(WorldFacing|undefined)[];started:number;animationStartedAt:number};
+type Track = FieldActor & {startsAtTurn:boolean;stops:boolean[];movementPathPoints:Point[];segmentWorldFacings:(WorldFacing|undefined)[];started:number;animationStartedAt:number};
 
 /** 서버 확정 인접 이동만 보간한다. 논리 좌표와 이동 판정은 변경하지 않는다. */
 export class FieldMotion {
-  /** 한 칸 이동 시간과 걷기 주기를 밀리초로 받는다. 둘 다 유한한 양수여야 한다. */
-  constructor(private readonly segmentDuration:number, private readonly cycleDuration:number) {
-    if (![segmentDuration, cycleDuration].every(value => Number.isFinite(value) && value > 0))
-      throw new Error('이동 구간과 걷기 주기는 양수여야 합니다.');
+  private readonly framesPerTile: number;
+  /** 구간 시간(ms)과 선택적 걷기 FPS를 받는다. 이전 숫자형 주기 인자는 무시한다. */
+  constructor(private readonly segmentDuration:number, options?:number | {walkingFps:number}) {
+    if (!Number.isFinite(segmentDuration) || segmentDuration <= 0)
+      throw new Error('한 칸 이동 시간은 유한한 양수여야 합니다.');
+    this.framesPerTile = typeof options === 'object' ? segmentDuration * options.walkingFps / 1000 : 0;
   }
   private space='';
   private tracks=new Map<string,Track>();
@@ -37,7 +39,16 @@ export class FieldMotion {
       const segmentWorldFacings=currentMotionTrack ? currentMotionTrack.segmentWorldFacings.slice(completedSegmentCount) : [];
       if(adjacent)segmentWorldFacings.push(actor.serverWorldFacing);
       movementPathPoints.push({...actor.point});
-      next.set(actor.id,{...actor,cell:{...actor.cell},point:{...actor.point},movementPathPoints,segmentWorldFacings,started:currentMovementStart,animationStartedAt:currentMotionTrack?.animationStartedAt ?? (adjacent ? resumeWalkingPhase(now, old.started, old.animationStartedAt, old.movementPathPoints.length - 1, this.segmentDuration, this.cycleDuration) : now)});
+      const stops = walkingStops(movementPathPoints, currentMotionTrack?.stops.slice(completedSegmentCount) ?? [],
+        (now - currentMovementStart) / this.segmentDuration, this.framesPerTile);
+      // 완료 구간을 잘라낸 뒤에도 회전 직후의 첫 자세를 유지한다.
+      const startsAtTurn = currentMotionTrack !== undefined &&
+        (completedSegmentCount > 0 ? currentMotionTrack.stops[completedSegmentCount] : currentMotionTrack.startsAtTurn);
+      const animationStartedAt = currentMotionTrack?.animationStartedAt ?? (adjacent
+        ? resumeWalkingPhase(now, old.started, old.animationStartedAt, old.movementPathPoints.length - 1, this.segmentDuration)
+        : now);
+      next.set(actor.id,{...actor,cell:{...actor.cell},point:{...actor.point},movementPathPoints,
+        segmentWorldFacings,stops,startsAtTurn,started:currentMovementStart,animationStartedAt});
     }
     this.tracks=next;
   }
@@ -53,10 +64,21 @@ export class FieldMotion {
     if(this.isMovementActive(actorStableIdentifier,currentRenderTime))return undefined;
     return this.tracks.get(actorStableIdentifier)?.serverWorldFacing;
   }
-  /** 걷기 주기의 시작점에서 현재 시각까지 경과한 밀리초를 구한다. 이동 중이 아니면 undefined다. */
+  /** 화면 표시 전용 발 보정값이다. 경로와 충돌 좌표는 유지한다. */
+  walkingContact(id: string, now: number) {
+    const track = this.tracks.get(id);
+    if (!track) return;
+    return sampleWalkingContact(track.movementPathPoints, track.stops,
+      (now - track.started) / this.segmentDuration, this.framesPerTile, track.startsAtTurn);
+  }
+  /** 정지 시간을 제외하고 누적 이동한 밀리초를 구한다. 이동 중이 아니면 undefined다. */
   movementElapsedMilliseconds(actorStableIdentifier:string,currentRenderTime:number):number|undefined {
     if(!this.isMovementActive(actorStableIdentifier,currentRenderTime))return undefined;
     return Math.max(0,currentRenderTime-this.tracks.get(actorStableIdentifier)!.animationStartedAt);
+  }
+  /** 정지 시간을 제외한 누적 이동 시간(ms). 시트별 주기는 CellAnimation에서 적용한다. */
+  totalWalkingMilliseconds(id: string, now: number): number | undefined {
+    return this.movementElapsedMilliseconds(id, now);
   }
   /** 현재 시각(ms)에 해당 개체의 경로에 남은 이동 구간이 있는지 판정한다. */
   isMovementActive(actorStableIdentifier:string,currentRenderTime:number):boolean {
@@ -76,7 +98,7 @@ export class FieldMotion {
     const currentSegmentIndex=Math.min(Math.floor(elapsedSegmentCount),track.movementPathPoints.length-1);
     const segmentStartPoint=track.movementPathPoints[currentSegmentIndex];
     const segmentTargetPoint=track.movementPathPoints[Math.min(currentSegmentIndex+1,track.movementPathPoints.length-1)];
-    const currentSegmentProgress=calculateTileMovementProgress(elapsedSegmentCount-currentSegmentIndex);
+    const currentSegmentProgress=walkingProgress(elapsedSegmentCount-currentSegmentIndex, track.stops, currentSegmentIndex, this.framesPerTile);
     return sampleGroundSegment(segmentStartPoint,segmentTargetPoint,currentSegmentProgress);
   }
 }

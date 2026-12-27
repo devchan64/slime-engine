@@ -22,7 +22,8 @@ export function shouldPlayBattleHurt(elapsed:number,duration:number,outcome:stri
 }
 /** 전투자별 시트 선택과 재생 시각을 게임과 검수 화면에서 동일하게 산출한다. */
 export function sampleBattleActorPlayback(options:{isAttacker:boolean;isTarget:boolean;attackActive:boolean;clipElapsed:number;attackElapsed:number;reactionElapsed:number;hurtDuration:number;outcome:string|undefined}){
-  const idleTime=options.isAttacker||options.reactionElapsed===Infinity?options.clipElapsed:Math.max(0,options.reactionElapsed);
+  // 타격마다 초기화되는 반응 시계는 피격 시트에만 사용한다.
+  const idleTime=options.clipElapsed;
   return {attackActive:options.isAttacker&&options.attackActive,hurtActive:options.isTarget&&shouldPlayBattleHurt(options.reactionElapsed,options.hurtDuration,options.outcome),idleTime,attackTime:options.attackElapsed,hurtTime:options.reactionElapsed};
 }
 /** 프레임 내부 기준점과 타격점 및 표시 경계의 픽셀 좌표. */

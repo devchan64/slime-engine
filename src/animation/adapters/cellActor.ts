@@ -1,3 +1,4 @@
+import { AnimationPlayer } from '../animationPlayer.js';
 import type Phaser from 'phaser';
 import { CellAnimation, type Direction } from '../cellAnimation.js';
 
@@ -36,8 +37,8 @@ type Options = { x: number; y: number; scale: number; action: string; direction:
 export class CellActor {
   /** 현재 셀을 표시하는 Phaser 이미지. */
   readonly image: Phaser.GameObjects.Image;
-  private clipId: string;
-  private startedAt: number;
+  private readonly player: AnimationPlayer;
+  private updatedAt: number;
   private disposed = false;
   private advance = (now: number) => this.update(now);
   private shutdown = () => this.destroy();
@@ -53,29 +54,39 @@ export class CellActor {
     readonly animation: CellAnimation, options: Options) {
     if (![options.x, options.y, options.scale, scene.time.now].every(Number.isFinite) || options.scale <= 0)
       throw new Error('셀 개체의 위치·크기·시각이 올바르지 않습니다.');
-    this.clipId = animation.clip(options.action, options.direction);
-    this.startedAt = scene.time.now;
+    this.player = new AnimationPlayer(animation, animation.clip(options.action, options.direction));
+    this.updatedAt = scene.time.now;
     bindCellTexture(scene, key, animation);
     this.image = scene.add.image(options.x, options.y, key).setScale(options.scale);
     this.image.once('destroy', this.detach);
     this.scene.events.on('update', this.advance);
     this.scene.events.once('shutdown', this.shutdown);
-    this.update(this.startedAt);
+    this.update(this.updatedAt);
   }
   /** 동작과 방향으로 클립을 선택한다. 같은 클립을 처음부터 재생하려면 restart를 켠다. 제거 후 호출하면 실패한다. */
   play(action: string, direction: Direction, restart = false) {
     if (this.disposed) throw new Error('제거된 셀 개체는 재생할 수 없습니다.');
     const next = this.animation.clip(action, direction);
-    if (next !== this.clipId || restart) {
-      this.clipId = next;
-      this.startedAt = this.scene.time.now;
-    }
-    this.update(this.scene.time.now);
+    this.advanceTo(this.scene.time.now);
+    if (restart) this.player.interrupt(next);
+    else this.player.play(next);
+    this.renderFrame();
   }
-  /** 장면 시각(ms)에 맞는 프레임으로 이미지를 갱신한다. 재생 시작보다 이른 시각은 거부한다. 제거된 개체는 건너뛴다. */
+
+  /** 장면 시각(ms)은 단조 증가해야 한다. 제거한 개체는 건너뛴다. */
   update(now: number) {
     if (this.disposed) return;
-    const sample = this.animation.sample(this.clipId, now - this.startedAt), frame = sample.frame;
+    this.advanceTo(now);
+    this.renderFrame();
+  }
+
+  private advanceTo(now: number) {
+    this.player.update(now - this.updatedAt);
+    this.updatedAt = now;
+  }
+
+  private renderFrame() {
+    const {frame} = this.player.getState();
     this.image.setTexture(this.key, frameName(this.animation, frame.frameId))
       .setOrigin(frame.anchor.x / frame.rect.width, frame.anchor.y / frame.rect.height);
   }

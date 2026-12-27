@@ -125,7 +125,7 @@ export function validateCellAnimation(value: unknown): CellAnimationData {
 
 /** 현재 클립 ID와 표시할 셀, 단발 재생 완료 여부. */
 export type CellSample = { clipId: string; frame: CellFrame; completed: boolean };
-type CompiledClip = { data: CellClip; ends: number[]; duration: number };
+type CompiledClip = Readonly<{ data: CellClip; ends: readonly number[]; duration: number }>;
 /** 검증된 클립을 경과 시간으로 조회하는 셀 애니메이션. 재생 시계는 호출자가 관리한다. */
 export class CellAnimation {
   /** 검증 후 동결한 애니메이션 메타데이터. */
@@ -140,7 +140,7 @@ export class CellAnimation {
     for (const clip of this.data.clips) {
       let total = 0;
       const ends = clip.frames.map(frame => total += frame.durationMs);
-      this.clips.set(clip.clipId, { data: clip, ends, duration: total });
+      this.clips.set(clip.clipId, Object.freeze({ data: clip, ends: Object.freeze(ends), duration: total }));
       this.actions.set(JSON.stringify([clip.action, clip.direction]), clip.clipId);
     }
   }
@@ -152,12 +152,22 @@ export class CellAnimation {
   }
   /** 0 이상인 경과 시간(ms)으로 반복·후속 클립을 따라간다. 단발 종료 시 마지막 셀을 유지하며 잘못된 시간이나 ID는 거부한다. */
   sample(clipId: string, elapsedMs: number): CellSample {
+    const {clipId: current, frame, completed} = this.locate(clipId, elapsedMs);
+    return {clipId: current, frame, completed};
+  }
+  /** 후속 클립으로 넘길 시간과 이벤트 경계 계산에 사용한다. */
+  timeline(clipId: string) {
+    const clip = this.clips.get(clipId);
+    if (!clip) throw new Error(`등록되지 않은 클립입니다: ${clipId}`);
+    return clip;
+  }
+  /** 연결과 반복을 처리한 현재 클립 내부의 경과 시간도 반환한다. */
+  locate(clipId: string, elapsedMs: number) {
     if (!Number.isFinite(elapsedMs) || elapsedMs < 0 || elapsedMs > Number.MAX_SAFE_INTEGER) throw new Error('재생 경과 시간이 올바르지 않습니다.');
     let remaining = elapsedMs;
     const visited = new Map<string, number>();
     for (;;) {
-      const clip = this.clips.get(clipId);
-      if (!clip) throw new Error(`등록되지 않은 클립입니다: ${clipId}`);
+      const clip = this.timeline(clipId);
       const previous = visited.get(clipId);
       if (previous !== undefined) {
         remaining %= previous - remaining;
@@ -169,14 +179,14 @@ export class CellAnimation {
         if (clip.data.nextClipId !== null) {
           remaining -= clip.duration; clipId = clip.data.nextClipId; continue;
         }
-        return { clipId, frame: this.frames.get(clip.data.frames.at(-1)!.frameId)!, completed: true };
+        return { clipId, elapsedMs: clip.duration, frame: this.frames.get(clip.data.frames.at(-1)!.frameId)!, completed: true };
       }
       let low = 0, high = clip.ends.length - 1;
       while (low < high) {
         const middle = Math.floor((low + high) / 2);
         if (remaining < clip.ends[middle]) high = middle; else low = middle + 1;
       }
-      return { clipId, frame: this.frames.get(clip.data.frames[low].frameId)!, completed: false };
+      return { clipId, elapsedMs: remaining, frame: this.frames.get(clip.data.frames[low].frameId)!, completed: false };
     }
   }
 }

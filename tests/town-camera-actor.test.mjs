@@ -35,7 +35,7 @@ test('배경 바깥의 주인공도 확대된 화면 중앙에 놓을 수 있다
   assert.deepEqual(bounds,[-50,-40,135,80]);
 });
 
-test('걷기 주기와 한 칸의 이동 시간은 소비자가 선택한다', () => {
+test('한 칸의 이동 시간은 소비자가 선택하며 정지 시간은 제외한다', () => {
   assert.throws(()=>new FieldMotion(0,500));
   const motion=new FieldMotion(120,360);
   const actor=column=>({id:'hero',cell:{column,row:0},point:{x:column*60,y:0,depth:1}});
