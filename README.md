@@ -34,7 +34,7 @@ npm pack --dry-run
 
 | 진입점 | 기능 |
 |---|---|
-| @slime/engine/story | 대사 진행, 책갈피, 자동 재생 대기 시간 |
+| @slime/engine/story | 캐릭터 스토리 단계, 대사 진행, 책갈피, 자동 재생 대기 시간 |
 | @slime/engine/maze | 미로 배우와 카메라 연출 |
 | @slime/engine/audio | 브라우저 배경음악 반복 재생, 음량, 자동재생 재시도와 수명 관리 |
 | @slime/engine/core | 렌더링 상수 |
@@ -92,6 +92,13 @@ music.update('/audio/field.mp3', 0.5);
 ## 미로 연출
 
 0.6.0부터 `@slime/engine/maze`의 `sampleMazeStage(stage, elapsedMs)`는 완료 이력과 현재 명령을 받아 미로 칸 좌표의 배우와 카메라 상태를 계산합니다. 경로에는 출발점 이후의 좌표를 넣습니다. 기준점, 경로 또는 선행 등장이 빠지면 오류로 중단합니다. `playMazeStage(stage, draw, complete)`는 현재 명령만 재생하며 대기 중에는 완료를 호출하지 않습니다. 화면 해제 시 반환된 취소 함수를 호출하세요.
+
+## 캐릭터 스토리
+
+`@slime/engine/story`의 `createCharacterStory({openingSceneId, endingSceneId, endingImage, legacyReleaseEnd})`로 작품별 도구를 만듭니다. 마지막 두 필드는 선택 사항입니다.
+`present(step, playerId, completing, away)`는 현재 단계의 책갈피 키, 선택 순서, 조사 기록 순서와 마무리 표시 여부를 반환합니다. 위치를 벗어나면 선택지를 숨깁니다. `outsideStoryRegion`은 맵 ID와 허용 셀의 열·행을 대조합니다.
+명시된 `releaseEnd`가 장면 ID보다 우선하며 실제 마지막 장면을 마칠 때만 전용 그림을 반환합니다. 그림이 없으면 호출자가 기본 화면을 표시합니다.
+`scheduleStoryAdvance(step, ready, fieldCue, submit)`는 준비된 동작을 durationMs 밀리초 뒤에 한 번 전달합니다. 기본값은 500ms이고 필드 연출은 0ms입니다. 동작이 없거나 준비 전이면 예약하지 않습니다. 화면을 떠날 때 반환된 취소 함수를 호출합니다.
 
 ## 대사 재생
 

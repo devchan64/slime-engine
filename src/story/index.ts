@@ -137,3 +137,4 @@ export class ReadingPlayback {
     return previous?.scope === scope ? previous : new ReadingPlayback(scope);
   }
 }
+export * from './character.js';
