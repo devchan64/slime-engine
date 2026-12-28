@@ -13,6 +13,7 @@ def resolve_hit_damage(
     minimum_damage: int, guard_divisor: int,
     attack_units_per_point: int = 1, attack_basis_points: int = BASIS_POINTS,
     defense_multiplier: int = 1, defense_basis_points: int = BASIS_POINTS,
+    guard_reduction_basis_points: int | None = None,
 ) -> int:
     """공격 원본과 정수 방어력에 각각 배율을 적용하고 따로 내린 뒤 차감한다.
 
@@ -22,6 +23,10 @@ def resolve_hit_damage(
     attack = scale_amount(attack, attack_basis_points, units_per_point=attack_units_per_point)
     defense = scale_amount(defense * defense_multiplier, defense_basis_points)
     damage = max(minimum_damage, attack - defense)
+    if guard_reduction_basis_points is not None:
+        if guarding or not 0 <= guard_reduction_basis_points <= BASIS_POINTS:
+            raise ValueError("방어 감소율은 0~10000이며 나눗셈 방어와 함께 적용할 수 없습니다.")
+        return max(minimum_damage, damage * (BASIS_POINTS - guard_reduction_basis_points) // BASIS_POINTS)
     return max(minimum_damage, damage // guard_divisor) if guarding else damage
 
 
