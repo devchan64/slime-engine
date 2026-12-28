@@ -40,3 +40,37 @@ class BattleActionsTests(TestCase):
         self.assertEqual(hit(None, True), 9)
         with self.assertRaises(ValueError):
             hit(5000, True)
+
+    def test_reaction_rest_and_blocker_priority(self):
+        state = {}
+        actions.reserve_reaction(state, 'watch', 7, recovery_field='rest', rest_turns=1)
+        self.assertEqual(state, {'watch': 7, 'rest': 2})
+        actions.expire_reactions(state, ('watch',), ('rest',))
+        self.assertEqual(state, {'rest': 1})
+        self.assertEqual(actions.action_blocker(0, 3, recovery=state['rest']), 'recovery')
+        actions.expire_reactions(state, ('watch',), ('rest',))
+        self.assertFalse(state)
+        self.assertEqual(actions.action_blocker(1, 3, eligible=False), 'requirements')
+        self.assertEqual(actions.action_blocker(1, 3), 'ap')
+        self.assertEqual(actions.action_blocker(3, 3, has_target=False), 'target')
+        self.assertIsNone(actions.action_blocker(3, 3))
+        self.assertEqual(actions.spend_ap(4, 4), 0)
+        for cost in (-1, 5):
+            with self.assertRaises(ValueError):
+                actions.spend_ap(4, cost)
+
+    def test_hit_order_and_effects(self):
+        events = []
+        def hit(target, extra):
+            actions.action_effects(followup=extra, damage=1, finish=lambda: events.append('finish'),
+                                   on_hit=lambda: events.append(target))
+            return target
+        self.assertEqual(actions.resolve_hits(1, (0, 2), alive=bool, hit=hit), 1)
+        self.assertEqual(events, ['finish', 1, 2])
+        actions.action_effects(followup=True, damage=0, finish=lambda: self.fail(), on_hit=lambda: self.fail())
+
+    def test_scores_cap_followup(self):
+        primary = actions.hit_value(2, 4, True, knockout_value=1)
+        self.assertEqual(primary, 2.5)
+        self.assertEqual(actions.attack_value(primary, primary_hp=3, secondary=primary,
+                                             split_penalty=1, follow_up=primary), 4.5)
