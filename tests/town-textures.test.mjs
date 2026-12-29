@@ -46,6 +46,19 @@ test('같은 지면은 텍스처를 공유하고 마지막 타일을 제거하�
   assert.notEqual(tile(0).texture,first.texture);
 });
 
+test('소수 좌표의 지면은 캐시 가장자리를 한 픽셀씩 겹쳐도 중심과 원본 프레임을 유지한다',()=>{
+  const panel=()=>({preUpdate(){},setScale(){return this;},destroy(){}});
+  for(const height of [24,40,64]){
+    const {scene,frames}=fixture();
+    const x=305.25,y=70.5;
+    const points=[{x,y:y-height/2},{x:x+height,y},{x,y:y+height/2},{x:x-height,y}];
+    const tile=cachedGroundTile(scene,points,'soil',1,{tileWidth:2*height,tileHeight:height},panel);
+    assert.deepEqual([tile.x,tile.y],[x,y]);
+    assert.deepEqual(frames.at(-1).slice(-2),[4*height,2*height]);
+    assert.equal(tile.scale*2*height,height+1);
+  }
+});
+
 test('그림자 조각의 좌표와 깊이를 유지하며 미지원 환경은 원본을 사용한다',()=>{
   const {scene,renderer,draws,frames,released}=fixture();
   const graphics=[1,3].map(depth=>({depth,setScale(){},removeFromDisplayList(){this.hidden=true;},destroy(){this.done=true;}}));
@@ -73,6 +86,8 @@ test('지면과 여러 건물의 그림자가 한 페이지를 사용하고 빈 
   const shadow=depth=>cacheShadowTiles(scene,[{depth,setScale(){},removeFromDisplayList(){},destroy(){}}],
     [{x:80,y:40}],80,40)[0];
   const first=shadow(2),second=shadow(3);
+  assert.equal(first.scale,0.5);
+  assert.ok(ground.scale>first.scale);
   assert.equal(first.texture,ground.texture);
   assert.equal(first.texture,second.texture);
   assert.notEqual(first.frame,second.frame);

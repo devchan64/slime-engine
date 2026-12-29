@@ -1,6 +1,8 @@
 import {cacheStaticGraphicBounds} from './static-graphics.mjs';
 // 확대 시에도 타일 윤곽을 유지하고 인접 프레임의 색 번짐을 막는다.
 const SCALE = 2;
+// 축소하거나 소수 좌표로 이동할 때 인접 마름모의 반투명 가장자리 사이로 배경이 비치지 않도록 한다.
+const GROUND_OVERLAP_PIXELS = 1;
 const BORDER = 2;
 // WebGL 기본 한도 안에서 80×40 타일을 2배 해상도로 최대 288칸 묶는다.
 const PAGE_SIDE = 2048;
@@ -84,10 +86,10 @@ function bake(scene, width, height, draw, dispose, singleFrame = false) {
   const slot = page.reserve(draw);
   let references = 0;
   return {
-    place(center, depth) {
+    place(center, depth, scale = 1 / SCALE) {
       const image = scene.add.image(center.x, center.y, slot.texture, slot.frame)
-        .setScale(1 / SCALE).setDepth(depth);
-      const dx = width / (2*SCALE), dy = height / (2*SCALE);
+        .setScale(scale).setDepth(depth);
+      const dx = width * scale / 2, dy = height * scale / 2;
       cacheStaticGraphicBounds(image, [{x:center.x-dx,y:center.y-dy},{x:center.x+dx,y:center.y+dy}]);
       references++;
       image.once('destroy', () => {
@@ -130,7 +132,9 @@ export function cachedGroundTile(scene, points, key, depth, options, createPanel
     };
     sizes.set(size, bake(scene, width*SCALE, height*SCALE, draw, () => sizes.delete(size)));
   }
-  return sizes.get(size).place(center, depth);
+  // 캐시의 위아래 한 픽셀씩을 더 덮되 원래 타일의 종횡비와 중심은 유지한다.
+  const groundScale = (1 + 2 * GROUND_OVERLAP_PIXELS / (height * SCALE)) / SCALE;
+  return sizes.get(size).place(center, depth, groundScale);
 }
 
 /** 건물과 소품의 그림자 조각을 공유 페이지에 배치하되 칸별 깊이는 보존한다. */
