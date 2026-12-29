@@ -217,10 +217,34 @@ export function resolveFieldSceneryDepth(currentObjectRecord,currentMapSurface,c
  return resolveOrderedObjectDepth(currentCandidateObjects.length-1);
 }
 
-/** 소속 타일의 고도를 유지하고 선택한 접지 위치만 회전·투영한다. */
+/** 소속 타일 중심에서 그림자 중심까지의 월드 변위(칸). v1은 교차점, v2는 점유 중심을 기준으로 한다. */
+export function resolveShadowGroundOffset(record){
+ const version=record.shadowCoordinateVersion??1;
+ if(version!==1&&version!==2)throw new Error('지원하지 않는 그림자 좌표 버전');
+ const origin=version===1&&record.billboardAnchorMode===TILE_INTERSECTION
+  ?resolveBillboardIntersectionOffset(record)
+  :{column:((record.groundFootprintColumns??1)-1)/2,row:((record.groundFootprintRows??1)-1)/2};
+ return {column:origin.column+(record.shadowOffsetColumn??0),row:origin.row+(record.shadowOffsetRow??0)};
+}
+
+/** 정면을 유지하는 장식은 접지점만 지면과 함께 돌린다. 그림 안의 접지점부터 이미지 하단까지는 화면 방향을 유지한다. */
+export function resolveViewAnchorOffset(record,rotation,anchor){
+ if(!rotation||record.kind!==FIELD_SCENERY_KIND.decoration||
+    record.billboardAnchorMode!==TILE_INTERSECTION||record.shadowCoordinateVersion!==2){
+  return rotateSurfacePosition(anchor,rotation);
+ }
+ const contact=resolveShadowGroundOffset(record);
+ const rotated=rotateSurfacePosition(contact,rotation);
+ return {
+  column:rotated.column+(anchor.column-contact.column),
+  row:rotated.row+(anchor.row-contact.row),
+ };
+}
+
+/** 논리 앵커는 월드 좌표로 유지하고 이미지의 표시 위치만 시점에 맞춰 투영한다. */
 export function resolveFieldSceneryPlacement(currentObjectRecord,currentTileCenter,currentRenderOptions=FIELD_RENDER_METRICS){
  const currentAnchorOffset=resolveBillboardAnchorOffset(currentObjectRecord);
- const currentViewOffset=rotateSurfacePosition(currentAnchorOffset,currentRenderOptions.rotation??0);
+ const currentViewOffset=resolveViewAnchorOffset(currentObjectRecord,currentRenderOptions.rotation??0,currentAnchorOffset);
  return {position:{column:currentObjectRecord.position.column+currentAnchorOffset.column,row:currentObjectRecord.position.row+currentAnchorOffset.row},
   screen:{x:currentTileCenter.x+(currentViewOffset.column-currentViewOffset.row)*currentRenderOptions.tileWidth/2,
    y:currentTileCenter.y+(currentViewOffset.column+currentViewOffset.row)*currentRenderOptions.tileHeight/2}};

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildBillboardShadowLayers,buildBillboardShadowPolygon,buildBuildingShadowLayers,drawBillboardContactShadow} from '../src/field/field-renderer.mjs';
+import {resolveFieldSceneryPlacement,buildBillboardShadowLayers,buildBillboardShadowPolygon,buildBuildingShadowLayers,drawBillboardContactShadow} from '../src/field/field-renderer.mjs';
 
 const center={x:120,y:80};
 const base=buildBillboardShadowPolygon(4,4,center,{tileWidth:80,tileHeight:40,shadowShape:'rectangle',shadowScaleX:4.52,shadowScaleY:4.64});
@@ -48,4 +48,31 @@ test('빌보드는 크기별 단계와 반경 비율을 유지하고 길이와 �
  assert.equal(buildBillboardShadowLayers(base,center,{shadowLengthRatio:0}).length,1);
  assert.equal(buildBillboardShadowLayers(base,center,{shadowOpacity:0}).length,0);
  assert.equal(buildBillboardShadowLayers(base,center,{shadowGradientStart:0,shadowLengthRatio:0}).length,0);
+});
+
+test('교차점 장식의 밑부분은 네 시점에서 지면 그림자에 같은 간격으로 붙는다',()=>{
+ const scene={add:{graphics:()=>({setDepth(){return this},fillStyle(){},fillPoints(points){outline??=points}})}};
+ let outline;
+ const decoration={kind:'decoration',position:{column:2,row:4},billboardAnchorMode:'tile-intersection',
+  shadowCoordinateVersion:2,groundFootprintRows:1,shadowShape:'circle'};
+ // 타일 80×40에서 화면 오른쪽·아래쪽이 양수다. 기본 시점의 이미지 하단과 접지 중심을 명시한다.
+ const cases=[
+  {object:{...decoration,anchorX:.25,anchorY:0,shadowOffsetColumn:.32,shadowOffsetRow:.17},
+   image:[20,20],contact:[[6,9.8],[-19.6,3],[-6,-9.8],[19.6,-3]]},
+  {object:{...decoration,anchorX:-.04,anchorY:-.04,groundFootprintColumns:2,shadowOffsetColumn:-.24,shadowOffsetRow:.03},
+   image:[16.8,28.4],contact:[[9.2,5.8],[-11.6,4.6],[-9.2,-5.8],[11.6,-4.6]]},
+ ];
+ for(const {object,image,contact} of cases)for(const scale of [1,2])for(const rotation of [0,1,2,3]){
+  const options={rotation,tileWidth:80*scale,tileHeight:40*scale};
+  const placement=resolveFieldSceneryPlacement(object,center,options);
+  assert.deepEqual(placement.position,resolveFieldSceneryPlacement(object,center).position);
+  outline=undefined;
+  drawBillboardContactShadow(scene,object,placement.screen,100,options);
+  for(const [index,axis] of ['x','y'].entries()){
+   const values=outline.map(p=>p[axis]);
+   const shadowCenter=(Math.min(...values)+Math.max(...values))/2;
+   near(shadowCenter,center[axis]+scale*contact[rotation][index]);
+   near(placement.screen[axis]-shadowCenter,scale*(image[index]-contact[0][index]));
+  }
+ }
 });
