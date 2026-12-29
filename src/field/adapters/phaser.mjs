@@ -10,6 +10,8 @@ import {resolveMonsterFieldShadow, BILLBOARD_SHADOW_PROFILE, buildBillboardShado
 import {FIELD_OCCLUSION_ALPHA, shouldFadeFieldOccluder, FIELD_OCCLUSION_SAMPLE_COUNT, FIELD_OCCLUSION_ALPHA_THRESHOLD, containsFieldOcclusionPoint} from '../occlusion.mjs';
 import {readFieldFrameAlpha} from './pixels.mjs';
 
+const TERRAIN_POLYGON_KEY = 'fieldOcclusionPolygon';
+const MIN_TERRAIN_SAMPLES = 3;
 const FIELD_OCCLUSION_KEY = 'fieldOcclusionKind';
 const OBSTACLE_OCCLUSION_KIND = 'obstacle';
 const TOWN_RENDER_KIND = 'town';
@@ -314,7 +316,7 @@ export function drawLayeredFieldBillboard(currentGameScene,currentObjectRecord,c
 
 export function markFieldOcclusionObject(currentRenderObject,currentPanelPoints){
  currentRenderObject.setData?.('fieldOcclusionBaseAlpha',currentRenderObject.alpha??1);
- if(currentPanelPoints)currentRenderObject.setData?.('fieldOcclusionPolygon',currentPanelPoints);
+ if(currentPanelPoints)currentRenderObject.setData?.(TERRAIN_POLYGON_KEY,currentPanelPoints);
  if(currentPanelPoints)currentRenderObject.setData?.('fieldOcclusionBounds',{x:Math.min(...currentPanelPoints.map(currentPanelPoint=>currentPanelPoint.x)),y:Math.min(...currentPanelPoints.map(currentPanelPoint=>currentPanelPoint.y)),width:Math.max(...currentPanelPoints.map(currentPanelPoint=>currentPanelPoint.x))-Math.min(...currentPanelPoints.map(currentPanelPoint=>currentPanelPoint.x)),height:Math.max(...currentPanelPoints.map(currentPanelPoint=>currentPanelPoint.y))-Math.min(...currentPanelPoints.map(currentPanelPoint=>currentPanelPoint.y))});
  return currentRenderObject;
 }
@@ -322,7 +324,7 @@ export function markFieldOcclusionObject(currentRenderObject,currentPanelPoints)
 export function containsFieldOpaquePixel(currentSceneObject,currentWorldPoint){
  const currentOcclusionChildren=currentSceneObject.getData?.('fieldOcclusionChildren');
  if(currentOcclusionChildren)return currentOcclusionChildren.some(currentChildObject=>containsFieldOpaquePixel(currentChildObject,currentWorldPoint));
- const currentPolygonPoints=currentSceneObject.getData?.('fieldOcclusionPolygon');
+ const currentPolygonPoints=currentSceneObject.getData?.(TERRAIN_POLYGON_KEY);
  if(currentPolygonPoints)return containsFieldOcclusionPoint(currentPolygonPoints,currentWorldPoint);
  const currentLocalPoint=currentSceneObject.getWorldTransformMatrix().applyInverse(currentWorldPoint.x,currentWorldPoint.y);
  const currentPixelColumn=Math.floor(currentLocalPoint.x+currentSceneObject.displayOriginX);
@@ -340,12 +342,20 @@ export function updateFieldActorOcclusion(currentGameScene){
   const currentObjectBounds=currentSceneObject.getData('fieldOcclusionBounds')??currentSceneObject.getBounds();
   const hiddenActor=currentActorRecords.find(currentActorRecord=>{
    if(!shouldFadeFieldOccluder(currentObjectBounds,currentSceneObject.depth,currentActorRecord.bounds,currentActorRecord.depth))return false;
+   // 발 기준점 아래에서 시작하는 면은 같은 높이의 앞 칸에 발끝만 닿아도 깜박일 수 있다.
+   const terrainPanel = currentSceneObject.getData(TERRAIN_POLYGON_KEY);
+   if(terrainPanel && currentObjectBounds.y >= currentActorRecord.object.y) return false;
+   const requiredSamples = terrainPanel ? MIN_TERRAIN_SAMPLES : 1;
+   let coveredSamples = 0;
    const currentOverlapLeft=Math.max(currentObjectBounds.x,currentActorRecord.bounds.x),currentOverlapTop=Math.max(currentObjectBounds.y,currentActorRecord.bounds.y);
    const currentOverlapWidth=Math.min(currentObjectBounds.x+currentObjectBounds.width,currentActorRecord.bounds.x+currentActorRecord.bounds.width)-currentOverlapLeft;
    const currentOverlapHeight=Math.min(currentObjectBounds.y+currentObjectBounds.height,currentActorRecord.bounds.y+currentActorRecord.bounds.height)-currentOverlapTop;
    for(let currentSampleRow=0;currentSampleRow<FIELD_OCCLUSION_SAMPLE_COUNT;currentSampleRow++)for(let currentSampleColumn=0;currentSampleColumn<FIELD_OCCLUSION_SAMPLE_COUNT;currentSampleColumn++){
     const currentWorldPoint={x:currentOverlapLeft+(currentSampleColumn+.5)*currentOverlapWidth/FIELD_OCCLUSION_SAMPLE_COUNT,y:currentOverlapTop+(currentSampleRow+.5)*currentOverlapHeight/FIELD_OCCLUSION_SAMPLE_COUNT};
-    if(containsFieldOpaquePixel(currentActorRecord.object,currentWorldPoint)&&containsFieldOpaquePixel(currentSceneObject,currentWorldPoint))return true;
+    if(containsFieldOpaquePixel(currentActorRecord.object,currentWorldPoint)&&containsFieldOpaquePixel(currentSceneObject,currentWorldPoint)){
+     coveredSamples++;
+     if(coveredSamples >= requiredSamples) return true;
+    }
    }
    return false;
   });
