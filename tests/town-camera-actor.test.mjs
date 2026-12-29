@@ -53,3 +53,15 @@ test('캐릭터 좌우 반전은 접지점의 세로 좌표를 유지한다', ()
     {anchor:{x:10,y:36},rect:{width:40,height:40}},true);
   assert.deepEqual(origin,[0.75,0.9]);
 });
+
+test('필드 명패는 서로 겹쳐도 머리 중심을 따라가며 화면과 조작 영역을 벗어나지 않는다',async()=>{
+  const {placeActorNameplate} = await import('@slime/engine/actor');
+  const view={left:0,top:0,right:400,bottom:300};
+  const place=(x,y)=>placeActorNameplate({x,y,width:106,height:24},view,3,52);
+  assert.deepEqual(place(200,150),{x:200,halfWidth:53,top:123,bottom:147});
+  assert.equal(place(205,150).x,205);
+  assert.equal(place(1,280).bottom,245);
+  assert.equal(place(399,1).x,347);
+  assert.equal(place(-1,100),null);
+  assert.equal(place(100,NaN),null);
+});
