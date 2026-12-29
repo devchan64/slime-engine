@@ -104,3 +104,4 @@ export const EFFECT_ANIMATION_FRAME_DURATION:number;
  * @throws 입력이 유한한 양수가 아니면 RangeError가 발생한다.
  */
 export function resolveMapBufferSize(width:number, height:number, pixelRatio?:number):{width:number;height:number};
+export * from './contact-shadow.mjs';

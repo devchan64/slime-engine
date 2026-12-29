@@ -154,3 +154,5 @@ export const BILLBOARD_GRADIENT_DEFAULTS:Readonly<BillboardGradient>;
 export function buildBillboardShadowLayers(points:SurfacePoint[],center:SurfacePoint,settings:Partial<BillboardGradient>,tileHeight?:number):Array<{alpha:number;points:SurfacePoint[]}>;
 /** 전투판의 타일 중심과 깊이에 고정 격자를 배치한다. 반환 객체는 셀을 폐기할 때 함께 제거한다. */
 export function drawBattleGridTile(scene:Phaser.Scene,center:SurfacePoint,dimensions:{width:number;height:number},color:number,depth:number):Phaser.GameObjects.Image|Phaser.GameObjects.Graphics;
+
+export function drawMonsterFieldShadow(graphics:Parameters<typeof import('../core/contact-shadow.mjs').drawFieldContactGradient>[0],point:SurfacePoint,profile:MonsterFieldShadow,displayHeight:number):ReturnType<typeof resolveMonsterFieldShadow>;

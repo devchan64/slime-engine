@@ -18,3 +18,8 @@
 ## 변경 검증
 
 `npm test`로 타입 빌드, 공개 진입점, 의존 방향과 회귀 사례를 검사한다. 허용 모듈 목록과 순수 계산 파일은 `tests/architecture.test.mjs`에서 관리한다. 공개 선언의 Phaser 타입 참조는 기존 호출자 호환을 위해 허용한다. 로컬 배포와 잠금 확인은 [공통 버전 절차](renderer-versions.md)를 따른다.
+
+### 캐릭터 접지 그림자
+
+Core의 drawContactGradient는 지면 중심 좌표와 투영된 폭·높이(px), RGB 색상, 중심 불투명도(0~1)를 받는다. 중심부터 테두리까지 상대 거리 r에 따라 (1−r)²(1+2r)로 흐려진다. Phaser는 16단계 타원을 합성하며 Canvas는 CONTACT_SHADOW_STOPS로 같은 곡선을 보간한다. 필드의 drawFieldContactGradient는 기존 두 층의 합성 농도를 사용한다. 폭·높이 또는 농도가 0 이하면 그리지 않는다.
+몬스터는 Field의 drawMonsterFieldShadow에 지면 중심, 체급 표시 높이(px)와 등록 프로필을 전달한다. 게임과 시트 검수기가 동일한 타원과 감쇠 곡선을 사용한다. 비행형은 각 층의 기준 농도에 0.55를 곱한다.

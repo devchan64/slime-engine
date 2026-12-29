@@ -1,3 +1,4 @@
+import {drawContactGradient} from '@slime/engine/core';
 import {BATTLE_SIDE} from '../presentationCodes.js';
 import type Phaser from 'phaser';
 import {hurtMarkerOffset} from '../../animation/cellAnimation.js';
@@ -109,7 +110,7 @@ export function guardFrame(x:number,y:number,height:number,progress:number){
 
 /** 전투자의 접지 위치에 맞춰 전달된 그래픽에 그림자를 그린다. */
 export function drawBattleActorShadow(graphics:Phaser.GameObjects.Graphics,options:{x:number;y:number;bodyHeight:number;width:number;height:number;opacity:number}){
-  graphics.fillStyle(0x000000,options.opacity).fillEllipse(options.x,options.y,options.bodyHeight*options.width,options.bodyHeight*options.height);
+  drawContactGradient(graphics,options,0x000000,options.bodyHeight*options.width,options.bodyHeight*options.height,options.opacity);
 }
 
 /** 시트 선택부터 이미지·이름표·그림자 갱신까지 한 전투자의 한 프레임을 그린다. */

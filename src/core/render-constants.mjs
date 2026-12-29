@@ -90,3 +90,4 @@ export function resolveMapBufferSize(width, height, pixelRatio = 1) {
   const bufferWidth = Math.max(MIN_BUFFER_WIDTH, Math.min(MAP_BUFFER_WIDTH, roundedWidth));
   return {width:bufferWidth, height:bufferWidth / aspect};
 }
+export * from './contact-shadow.mjs';

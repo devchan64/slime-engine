@@ -5,7 +5,7 @@ export {FIELD_TILE_BOUNDARY_ALPHA,FIELD_ELEVATION_EDGE_STYLE,FIELD_GROUND_EDGE_S
 export {ENGINE_VERSION as FIELD_RENDERER_VERSION} from '../version.mjs';
 export {resolveMapRenderOptions} from '../core/render-constants.mjs';
 export {resolveFieldActorContactShadow} from '../core/render-constants.mjs';
-export {drawFieldActorContactShadow} from './adapters/phaser.mjs';
+export {drawFieldActorContactShadow,drawMonsterFieldShadow} from './adapters/phaser.mjs';
 export {resolveFieldSurfaceDepth} from './terrain.mjs';
 export {buildFieldCellGeometry} from './terrain.mjs';
 export {buildFieldPanelVertices} from './terrain.mjs';
