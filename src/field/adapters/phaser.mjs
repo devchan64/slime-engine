@@ -1,4 +1,4 @@
-import {buildRimStrokes} from '../cliff-rim.mjs';
+import {buildRimStrokes,cliffProjection} from '../cliff-rim.mjs';
 import {drawFieldContactGradient} from '../../core/contact-shadow.mjs';
 import {cachedGroundTile, cacheShadowTiles} from './static-textures.mjs';
 import {cacheStaticGraphicBounds} from './static-graphics.mjs';
@@ -93,7 +93,13 @@ export function drawFieldCellObjects(currentGameScene,currentCellPosition,curren
  const currentHasElevation=readSurfaceHeight(currentCellPosition,currentMapSurface)>0;
  const currentTreadCount=currentCellFaces.filter(currentFaceRecord=>currentFaceRecord.kind===FIELD_FACE_KIND.tread).length;
  const currentRenderObjects=[];
- for(const [currentFaceIndex,currentFaceRecord] of currentCellFaces.entries()){
+ const ground=currentCellFaces.find(face=>face.kind===FIELD_FACE_KIND.ground);
+ const projection=ground&&cliffProjection(currentCellPosition,currentMapSurface,currentRenderOptions,ground.points);
+ const projectEdges=edges=>projection?edges.map(edge=>edge.map(projection.edge)):edges;
+ for(const [currentFaceIndex,face] of currentCellFaces.entries()){
+  let currentFaceRecord=face;
+  if(projection&&face.kind===FIELD_FACE_KIND.cliff)currentFaceRecord={...face,points:face.points.map(projection.wall)};
+  if(projection&&face===ground)currentFaceRecord={...face,points:face.points.map(projection.move)};
   const currentFaceDepth=(currentFaceRecord.kind===FIELD_FACE_KIND.ground?currentGroundDepth:currentRenderDepth)+currentFaceIndex/(currentCellFaces.length+1);
   if(currentFaceRecord.kind===FIELD_FACE_KIND.bridge){
    if(!currentGameScene.textures.exists(currentFaceRecord.textureKey))throw Error('교량 스프라이트 누락: '+currentFaceRecord.textureKey);
@@ -136,20 +142,21 @@ export function drawFieldCellObjects(currentGameScene,currentCellPosition,curren
   }
   if(currentFaceRecord.kind===FIELD_FACE_KIND.tread||currentFaceRecord.kind===FIELD_FACE_KIND.cliff){
    // 측벽과 디딤면의 경계는 각 면의 깊이를 따라 앞쪽 지형에 가려진다.
-   const currentFaceSegments=currentFaceRecord.kind===FIELD_FACE_KIND.cliff?buildFieldCliffEdges(currentCellPosition,currentMapSurface,currentFaceRecord.points,currentRenderOptions):currentFaceRecord.points.map((currentStartPoint,currentPointIndex)=>[currentStartPoint,currentFaceRecord.points[(currentPointIndex+1)%currentFaceRecord.points.length]]);
-   currentRenderObjects.push(drawFieldElevationOutline(currentGameScene,currentFaceSegments,currentFaceDepth+.002));
+   const currentFaceSegments=currentFaceRecord.kind===FIELD_FACE_KIND.cliff?buildFieldCliffEdges(currentCellPosition,currentMapSurface,face.points,currentRenderOptions):currentFaceRecord.points.map((currentStartPoint,currentPointIndex)=>[currentStartPoint,currentFaceRecord.points[(currentPointIndex+1)%currentFaceRecord.points.length]]);
+   currentRenderObjects.push(drawFieldElevationOutline(currentGameScene,projection?currentFaceSegments.map(segment=>segment.map(projection.wall)):currentFaceSegments,currentFaceDepth+.002));
   }
   if(currentShowMesh)currentRenderObjects.push(drawFieldMeshBoundary(currentGameScene,currentFaceRecord.points,currentFaceDepth+.002));
  }
  if(currentTextureKeys.roadConnectionMask!==undefined&&!findSurfaceStair(currentCellPosition,currentMapSurface)){
   const currentRoadEdges=buildFieldRoadEdges(currentCellPosition,currentMapSurface,currentTextureKeys.roadConnectionMask,currentRenderOptions,currentTextureKeys.fullTileRoad);
-  if(currentRoadEdges.length)currentRenderObjects.push(drawFieldElevationOutline(currentGameScene,currentRoadEdges,currentGroundDepth+.98,FIELD_GROUND_EDGE_STYLE));
+  if(currentRoadEdges.length)currentRenderObjects.push(drawFieldElevationOutline(currentGameScene,projectEdges(currentRoadEdges),currentGroundDepth+.98,FIELD_GROUND_EDGE_STYLE));
  }
  if(TERRAIN_MATERIAL_BOUNDARY_ENABLED&&currentTextureKeys.resolveGroundMaterial){
   const currentMaterialEdges=buildFieldMaterialEdges(currentCellPosition,currentMapSurface,currentTextureKeys.resolveGroundMaterial,currentRenderOptions,currentTextureKeys.blends);
-  if(currentMaterialEdges.length)currentRenderObjects.push(drawFieldElevationOutline(currentGameScene,currentMaterialEdges,currentGroundDepth+.99,FIELD_GROUND_EDGE_STYLE));
+  if(currentMaterialEdges.length)currentRenderObjects.push(drawFieldElevationOutline(currentGameScene,projectEdges(currentMaterialEdges),currentGroundDepth+.99,FIELD_GROUND_EDGE_STYLE));
  }
  const currentElevationEdges=buildElevationBorders(currentCellPosition,currentMapSurface,currentRenderOptions);
+ if(projection)for(const border of currentElevationEdges)border.points=border.points.map(projection.edge);
  if(currentElevationEdges.length)currentRenderObjects.push(drawContourStrokes(currentGameScene,buildRimStrokes(currentElevationEdges,currentCellPosition,currentRenderOptions),currentGroundDepth+0.99));
  if(currentHasElevation){
   const currentOcclusionSources=currentRenderObjects.filter(currentRenderObject=>currentRenderObject.getData?.('fieldOcclusionBaseAlpha')!==undefined);

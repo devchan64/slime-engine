@@ -1,4 +1,6 @@
 import {FIELD_HEIGHT_CHANGE_STYLE} from '../core/render-constants.mjs';
+import {readGroundSurfaceHeight,rotateSurfacePosition,findBridgeSurface} from '../surface/field-surface.mjs';
+import {FIELD_CELL_CORNERS} from './terrain.mjs';
 
 const SHADE = {color:0x302932,width:3,alpha:.16};
 const LIP = {color:0x39313a,width:1.1,alpha:.51};
@@ -27,4 +29,43 @@ export function buildRimStrokes(borders,cell,metrics){
   const light=rim.slice(2,6).map(({x,y})=>({x,y:y+direction*inset*.4}));
   return [{points:rim,style:SHADE},{points:rim,style:LIP},{points:light,style:LIGHT}];
  });
+}
+
+
+/** 네 칸이 공유하는 격자점에서 한 칸만 높거나 낮으면 그 칸으로 모서리를 당긴다.
+ * 모든 면에서 같은 변위를 사용한다. 지도 밖, 교량, 한 단 경계는 고정한다. */
+function cornerShift(vertex,surface,metrics){
+ const cells=FIELD_CELL_CORNERS.map(([dx,dy])=>({column:vertex.column+dx,row:vertex.row+dy}));
+ if(cells.some(({column,row})=>column<0||row<0||column>=surface.columns||row>=surface.rows))return;
+ const heights=cells.map(cell=>readGroundSurfaceHeight(cell,surface));
+ const high=Math.max(...heights),low=Math.min(...heights);
+ if(high-low<2||cells.some(cell=>findBridgeSurface(cell,surface)))return;
+ const isolated=heights.findIndex(height=>heights.filter(other=>Math.abs(other-height)<2).length===1);
+ if(isolated<0||heights.some(height=>height!==low&&height!==high))return;
+ const [dx,dy]=FIELD_CELL_CORNERS[isolated];
+ const direction=rotateSurfacePosition({column:dx,row:dy},metrics.rotation);
+ const amount=Math.min(.22,(high-low)*.058);
+ return {x:(direction.column-direction.row)*metrics.tileWidth*amount,
+         y:(direction.column+direction.row)*metrics.tileHeight*amount};
+}
+
+/** 화면상 앞쪽 두 측벽은 동·남·서 꼭짓점에만 닿는다. 아래쪽에도 같은 변위를 적용해 수직선을 유지한다. */
+export function cliffProjection(cell,surface,metrics,ground){
+ const shifts=FIELD_CELL_CORNERS.map(([column,row])=>{
+  const offset=rotateSurfacePosition({column,row},-(metrics.rotation??0));
+  return cornerShift({column:cell.column+offset.column,row:cell.row+offset.row},surface,metrics);
+ });
+ if(!shifts.some(Boolean))return;
+ function move(point,index){
+  const shift=shifts[index];
+  return shift?{x:point.x+shift.x,y:point.y+shift.y}:point;
+ }
+ function wall(point){
+  const index=point.x===ground[0].x?2:point.x>ground[0].x?1:3;
+  return move(point,index);
+ }
+ function edge(point){
+  return move(point,ground.findIndex(corner=>corner.x===point.x&&corner.y===point.y));
+ }
+ return {move,wall,edge};
 }

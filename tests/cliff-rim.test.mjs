@@ -25,3 +25,40 @@ test('회전해도 높은 절벽만 윗면 안쪽으로 굽고 판정용 끝점�
   }
  }
 });
+
+import {cliffProjection} from '../src/field/cliff-rim.mjs';
+import {buildFieldCellGeometry} from '../src/field/terrain.mjs';
+
+test('높은 모서리를 공유하는 네 윗면과 양쪽 측벽의 투영이 일치한다',()=>{
+ const surface={columns:3,rows:3,elevations:[[0,0,0],[0,7,0],[0,0,0]]};
+ for(let rotation=0;rotation<4;rotation++){
+  const options={...metrics,rotation};
+  const cell={column:1,row:1};
+  const faces=buildFieldCellGeometry(cell,surface,options);
+  const top=faces.at(-1).points;
+  const transform=cliffProjection(cell,surface,options,top);
+  const moved=top.map(transform.move);
+  assert.notDeepEqual(moved,top);
+  for(const column of [0,1,2])for(const row of [0,1,2]){
+   if(column===1&&row===1)continue;
+   const neighbor={column,row};
+   const ground=buildFieldCellGeometry(neighbor,surface,options).at(-1).points;
+   const near=cliffProjection(neighbor,surface,options,ground);
+   const touching=ground.map(near.move).filter(p=>moved.some(q=>p.x===q.x&&Math.abs(p.y-q.y-7*metrics.elevationHeight)<1e-8));
+   assert.equal(touching.length,column===1||row===1?2:1);
+  }
+  for(const face of faces.slice(0,-1)){
+   const wall=face.points.map(transform.wall);
+   for(let i=0;i<2;i++){
+    assert.ok(moved.some(p=>p.x===wall[i].x&&p.y===wall[i].y));
+    assert.equal(wall[i].x,wall[3-i].x);
+    assert.equal(wall[3-i].y-wall[i].y,7*metrics.elevationHeight);
+   }
+  }
+  for(const {points} of buildElevationBorders(cell,surface,options)){
+   for(const p of points.map(transform.edge))assert.ok(moved.some(q=>p.x===q.x&&p.y===q.y));
+  }
+ }
+ surface.elevations[1][1]=1;
+ assert.equal(cliffProjection({column:1,row:1},surface,metrics,[]),undefined);
+});
