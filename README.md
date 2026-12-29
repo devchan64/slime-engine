@@ -117,3 +117,5 @@ music.update('/audio/field.mp3', 0.5);
 ### 전투 순번 배치
 
 `@slime/engine/battle/turnPlaquePlacement`의 `resolveTurnPlaquePosition`은 기존 인자 뒤에 보이는 몸체 목록과 소유자 키를 선택적으로 받습니다. 몸체는 이동을 반영한 투영 좌표의 중심 x, 반폭 halfWidth, 위·아래 경계 top과 bottom, 유닛별 key를 사용합니다. 모든 길이는 같은 좌표계의 유한한 값이며 pixel은 화면 1px의 투영 길이입니다. 순번의 하단 Y는 유지하고 다른 몸체·순번·차단 표시를 피한 중심 X를 반환합니다. 몸체를 생략하면 기존 순번·차단 표시만 검사합니다. 화면 가장자리 보정은 포함하지 않습니다.
+
+비행형 몬스터는 resolveAirShadowSettings에 필드 프로필을 전달하면 전투용 체급 높이 대비 지름과 중심 불투명도를 반환한다. 등록 폭의 두 배를 지면 그라데이션의 외경으로 사용하며 중심은 지면 앵커다. 지상형이나 미등록 입력은 null을 반환하고 잘못된 비행형 치수는 예외를 발생시킨다.

@@ -97,6 +97,16 @@ export function buildContactGradientLayers(points,center,start,lengthX,lengthY,o
  return layers;
 }
 
+// 비행형은 공중에서 퍼진 그림자의 바깥 지름을 등록 폭의 두 배로 잡는다.
+const AIR_PENUMBRA_SCALE=2;
+
+/** 비행형 전투 연출도 필드와 같은 체급 비율과 합성 농도를 사용한다. */
+export function resolveAirShadowSettings(profile) {
+ if (profile?.kind!==AIR_SHADOW) return null;
+ const {outer,core}=resolveMonsterFieldShadow(profile,1);
+ return {width:outer.width,height:outer.height,opacity:outer.alpha+(1-outer.alpha)*core.alpha};
+}
+
 /** 몬스터 그림자는 프레임 크기와 무관하게 체급 높이를 한 단위로 고정한다. */
 export function resolveMonsterFieldShadow(profile, displayHeight) {
  const base=resolveFieldActorContactShadow('contrast');
@@ -105,7 +115,8 @@ export function resolveMonsterFieldShadow(profile, displayHeight) {
     "offsetX" in profile || "offsetY" in profile ||
     !valid(profile.width,0.05,3) || profile.height!==profile.width/2)
    throw new Error('몬스터 그림자 설정을 확인하세요.');
- const width=displayHeight*profile.width, height=width/2;
+ const spread=profile.kind===AIR_SHADOW ? AIR_PENUMBRA_SCALE : 1;
+ const width=displayHeight*profile.width*spread, height=width/2;
  const opacity=profile.kind===AIR_SHADOW ? 0.55 : 1;
  const coreScale=base.core.width/base.outer.width;
  return {

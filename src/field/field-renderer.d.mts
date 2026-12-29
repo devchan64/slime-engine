@@ -156,3 +156,4 @@ export function buildBillboardShadowLayers(points:SurfacePoint[],center:SurfaceP
 export function drawBattleGridTile(scene:Phaser.Scene,center:SurfacePoint,dimensions:{width:number;height:number},color:number,depth:number):Phaser.GameObjects.Image|Phaser.GameObjects.Graphics;
 
 export function drawMonsterFieldShadow(graphics:Parameters<typeof import('../core/contact-shadow.mjs').drawFieldContactGradient>[0],point:SurfacePoint,profile:MonsterFieldShadow,displayHeight:number):ReturnType<typeof resolveMonsterFieldShadow>;
+export function resolveAirShadowSettings(profile?:MonsterFieldShadow):{width:number;height:number;opacity:number}|null;
