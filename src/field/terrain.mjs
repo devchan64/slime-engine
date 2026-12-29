@@ -149,12 +149,27 @@ export function buildFieldCliffEdges(currentCellPosition,currentMapSurface,curre
 }
 
 /** 측벽 폭과 원본 종횡비로 무늬 크기를 고정하고, 남는 높이는 압축 대신 잘라 표시한다. */
-export function buildFieldCliffTextureLayers(currentFacePoints,currentSourceWidth,currentSourceHeight){
+const CLIFF_TEXTURE_SPAN=3;
+
+/** 화면 오른쪽으로 진행하는 두 측벽 모두 회전 후 열과 행의 차가 한 칸씩 증가한다.
+ * 모서리 변위와 관계없이 같은 높이의 인접 면에서 세로 배율을 고정한다. */
+export function buildContinuousCliffLayers(points,source,cell,metrics){
+ const {column,row}=rotateSurfacePosition(cell,metrics.rotation??0);
+ const section=((column-row)%CLIFF_TEXTURE_SPAN+CLIFF_TEXTURE_SPAN)%CLIFF_TEXTURE_SPAN;
+ const width=metrics.tileWidth*CLIFF_TEXTURE_SPAN/2;
+ const layers=buildFieldCliffTextureLayers(points,source.width,source.height,width);
+ for(const {uvCorners} of layers){
+  for(let i=0;i<uvCorners.length;i+=2)uvCorners[i]=(section+uvCorners[i])/CLIFF_TEXTURE_SPAN;
+ }
+ return layers;
+}
+
+export function buildFieldCliffTextureLayers(currentFacePoints,currentSourceWidth,currentSourceHeight,textureWidth){
  const [currentFirstPoint,currentSecondPoint,currentBottomPoint]=currentFacePoints;
  const currentLeftHeight=currentFacePoints[3].y-currentFacePoints[0].y;
  const currentRightHeight=currentFacePoints[2].y-currentFacePoints[1].y;
  if(Math.abs(currentLeftHeight-currentRightHeight)>.000001)return [{points:currentFacePoints,uvCorners:[0,0,1,0,1,1,0,1]}];
- const currentWallWidth=Math.abs(currentSecondPoint.x-currentFirstPoint.x);
+ const currentWallWidth=textureWidth??Math.abs(currentSecondPoint.x-currentFirstPoint.x);
  const currentWallHeight=currentBottomPoint.y-currentSecondPoint.y;
  const currentRepeatHeight=currentWallWidth*currentSourceHeight/currentSourceWidth;
  if(!Number.isFinite(currentRepeatHeight)||currentRepeatHeight<=0||!Number.isFinite(currentWallHeight)||currentWallHeight<=0)throw Error('측벽 텍스처 크기 또는 면 높이가 올바르지 않습니다.');

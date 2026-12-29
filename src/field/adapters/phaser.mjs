@@ -5,7 +5,7 @@ import {cacheStaticGraphicBounds} from './static-graphics.mjs';
 import {RENDER_DATA, TERRAIN_DEPTH, TERRAIN_MATERIAL_BOUNDARY_ENABLED, resolveMapRenderOptions, BILLBOARD_RENDER_SCALE, FIELD_ELEVATION_EDGE_STYLE, FIELD_GROUND_EDGE_STYLE, FIELD_MESH_BOUNDARY_STYLE, FIELD_SAFE_TOWER_PROFILE, FIELD_SAFE_AURA_PROFILE, resolveFieldActorContactShadow} from '../../core/render-constants.mjs';
 import {LEGACY_TOWER_TEXTURE} from './legacy-assets.mjs';
 import {readGroundSurfaceHeight, FIELD_RENDER_METRICS, rotateSurfacePosition, readSurfaceHeight, findSurfaceStair} from '../../surface/field-surface.mjs';
-import {FIELD_FACE_KIND, FIELD_QUAD_TRIANGLES, FIELD_CELL_CORNERS, FIELD_BOUNDARY_NEIGHBORS, resolveFieldSurfaceDepth, buildFieldCellGeometry, buildFieldPanelVertices, buildElevationBorders, buildFieldMaterialEdges, buildFieldRoadEdges, buildFieldCliffEdges, buildFieldCliffTextureLayers, resolveTerrainAmbientTint, resolveFieldAuraUvs} from '../terrain.mjs';
+import {FIELD_FACE_KIND, FIELD_QUAD_TRIANGLES, FIELD_CELL_CORNERS, FIELD_BOUNDARY_NEIGHBORS, resolveFieldSurfaceDepth, buildFieldCellGeometry, buildFieldPanelVertices, buildElevationBorders, buildFieldMaterialEdges, buildFieldRoadEdges, buildFieldCliffEdges, buildContinuousCliffLayers, resolveTerrainAmbientTint, resolveFieldAuraUvs} from '../terrain.mjs';
 import {TILE_INTERSECTION, usesTileAnchor, FIELD_SCENERY_KIND, resolveBillboardGroundDepth, resolveBillboardIntersectionOffset, resolveBillboardAnchorOffset, resolveBillboardDepthOffset, BILLBOARD_FRONT_DEPTH_OFFSET, BILLBOARD_ANCHORED_LAYER_OFFSET, resolveFieldSceneryPlacement} from '../placement.mjs';
 import {resolveMonsterFieldShadow, BILLBOARD_SHADOW_PROFILE, buildBillboardShadowPolygon, clipBillboardShadowPolygon, buildBillboardShadowLayers, buildBuildingShadowLayers} from '../shadows.mjs';
 import {FIELD_OCCLUSION_ALPHA, shouldFadeFieldOccluder, FIELD_OCCLUSION_SAMPLE_COUNT, FIELD_OCCLUSION_ALPHA_THRESHOLD, containsFieldOcclusionPoint} from '../occlusion.mjs';
@@ -90,6 +90,7 @@ export function applyTerrainAmbientTint(currentRenderObject,currentMapSurface){
 const STEP_UVS=[.15,.4,.85,.4,.85,.6,.15,.6];
 const STEP_TOP_LIGHT=.94;
 const STEP_BASE_LIGHT=.66;
+const CLIFF_BASE_LIGHT=.78;
 
 // 경사로의 삼각 측면과 계단은 원래 벽면을 유지한다. 투영 변형 전 양 끝 높이를 비교한다.
 function isLevelStep(points,height){
@@ -97,10 +98,10 @@ function isLevelStep(points,height){
         Math.abs(points[2].y-points[1].y-height)<1e-6;
 }
 
-// 지면과 같은 텍스처 한 장에 주변광과 턱 아래쪽의 그늘을 함께 적용한다.
-function shadeStep(panel){
+// 주변광 적용 후 측벽의 높이에 따라 정점의 밝기를 조절한다.
+function shadePanel(panel,top,base){
  for(const [index,vertex] of panel.vertices.entries()){
-  const light=FIELD_QUAD_TRIANGLES[index]<2?STEP_TOP_LIGHT:STEP_BASE_LIGHT;
+  const light=FIELD_QUAD_TRIANGLES[index]<2?top:base;
   const channel=shift=>Math.round(((vertex.color>>shift)&255)*light);
   vertex.color=(channel(16)<<16)|(channel(8)<<8)|channel(0);
  }
@@ -113,6 +114,7 @@ export function drawFieldCellObjects(currentGameScene,currentCellPosition,curren
  const currentTreadCount=currentCellFaces.filter(currentFaceRecord=>currentFaceRecord.kind===FIELD_FACE_KIND.tread).length;
  const currentRenderObjects=[];
  const stepPanels=[];
+ const cliffPanels=[];
  const ground=currentCellFaces.find(face=>face.kind===FIELD_FACE_KIND.ground);
  const projection=ground&&cliffProjection(currentCellPosition,currentMapSurface,currentRenderOptions,ground.points);
  const projectEdges=edges=>projection?edges.map(edge=>edge.map(projection.edge)):edges;
@@ -143,10 +145,16 @@ export function drawFieldCellObjects(currentGameScene,currentCellPosition,curren
     currentRenderObjects.push(panel);
    }else{
     const currentSourceImage=currentGameScene.textures.get(currentTextureKey).getSourceImage();
-    const currentWallLayers=buildFieldCliffTextureLayers(currentFaceRecord.points,currentSourceImage.width,currentSourceImage.height);
+    const currentWallLayers=buildContinuousCliffLayers(currentFaceRecord.points,currentSourceImage,currentCellPosition,currentRenderOptions);
     for(const currentWallLayer of currentWallLayers){
      const currentWallPanel=drawFieldTexturePanel(currentGameScene,currentWallLayer.points,currentTextureKey,currentFaceDepth,currentWallLayer.uvCorners);
      markFieldOcclusionObject(currentWallPanel,currentWallLayer.points);
+     const top=currentFaceRecord.points[0].y;
+     const height=currentFaceRecord.points[3].y-top;
+     if(height>0&&Math.abs(currentFaceRecord.points[2].y-currentFaceRecord.points[1].y-height)<1e-6){
+      const lightAt=point=>1-(1-CLIFF_BASE_LIGHT)*(point.y-top)/height;
+      cliffPanels.push([currentWallPanel,lightAt(currentWallLayer.points[0]),lightAt(currentWallLayer.points[3])]);
+     }
      currentRenderObjects.push(currentWallPanel);
     }
    }
@@ -196,7 +204,8 @@ export function drawFieldCellObjects(currentGameScene,currentCellPosition,curren
   }
  }
  for(const currentRenderObject of currentRenderObjects)applyTerrainAmbientTint(currentRenderObject,currentMapSurface);
- for(const panel of stepPanels)shadeStep(panel);
+ for(const panel of stepPanels)shadePanel(panel,STEP_TOP_LIGHT,STEP_BASE_LIGHT);
+ for(const [panel,top,base] of cliffPanels)shadePanel(panel,top,base);
  return currentRenderObjects;
 }
 

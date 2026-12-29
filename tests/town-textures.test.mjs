@@ -216,6 +216,7 @@ test('한 단 측면은 지면과 주변광을 공유하고 두 단 절벽과 �
  assert.equal(step.vertices[0].color,0x78b4f0);
  assert.equal(step.vertices[2].color,0x547fa8);
  assert.equal(wall.vertices[0].color,0x80c0ff);
+ assert.equal(wall.vertices[2].color,0x6496c7);
  assert.equal(ground.vertices[0].color,0x80c0ff);
  assert.equal(step.getData('fieldOcclusionBaseAlpha'),1);
  assert.equal(step.getData('fieldOcclusionCellSources').length,3);

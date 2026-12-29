@@ -79,3 +79,24 @@ test('통행 가능한 한 단 턱은 높은 절벽보다 옅게 표시하고 �
  assert.ok(step.style.alpha>0 && step.style.alpha<=.25);
  assert.ok(cliff.some(stroke=>stroke.style.alpha>step.style.alpha));
 });
+
+import {buildContinuousCliffLayers} from '../src/field/terrain.mjs';
+import {rotateSurfacePosition} from '../src/surface/field-surface.mjs';
+
+test('회전 후 인접한 세 벽이 한 장을 나눠 쓰고 모서리 이동에도 세로 배율을 유지한다',()=>{
+ for(let rotation=0;rotation<4;rotation++){
+  for(const side of [1,-1]){
+   for(const index of [-3,-2,-1]){
+    const cell=rotateSurfacePosition({column:side===1?index:0,row:side===1?0:-index},-rotation);
+    const x=40+index;
+    const points=[{x:0,y:0},{x,y:side*20},{x,y:side*20+150},{x:0,y:150}];
+    const [top,end]=buildContinuousCliffLayers(points,{width:128,height:128},cell,{tileWidth:80,rotation});
+    const u=(index+3)/3,v=(index+4)/3;
+    assert.deepEqual(top.uvCorners,[u,0,v,0,v,1,u,1]);
+    assert.deepEqual(end.uvCorners,[u,0,v,0,v,.25,u,.25]);
+    assert.deepEqual(top.points.slice(2).reverse(),end.points.slice(0,2));
+    assert.deepEqual(end.points.slice(2),points.slice(2));
+   }
+  }
+ }
+});
