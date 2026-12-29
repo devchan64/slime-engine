@@ -11,6 +11,11 @@ import {resolveMonsterFieldShadow, BILLBOARD_SHADOW_PROFILE, buildBillboardShado
 import {FIELD_OCCLUSION_ALPHA, shouldFadeFieldOccluder, FIELD_OCCLUSION_SAMPLE_COUNT, FIELD_OCCLUSION_ALPHA_THRESHOLD, containsFieldOcclusionPoint} from '../occlusion.mjs';
 import {readFieldFrameAlpha} from './pixels.mjs';
 
+const OCCLUSION_BASE_ALPHA = 'fieldOcclusionBaseAlpha';
+const OCCLUSION_BOUNDS = 'fieldOcclusionBounds';
+const OCCLUSION_CELL_SOURCES = 'fieldOcclusionCellSources';
+const OCCLUSION_EDGE_SOURCES = 'fieldOcclusionEdgeSources';
+const OCCLUSION_EDGE_ALPHA = 'fieldOcclusionEdgeBaseAlpha';
 const TERRAIN_POLYGON_KEY = 'fieldOcclusionPolygon';
 const MIN_TERRAIN_SAMPLES = 3;
 const FIELD_OCCLUSION_KEY = 'fieldOcclusionKind';
@@ -195,12 +200,12 @@ export function drawFieldCellObjects(currentGameScene,currentCellPosition,curren
  if(projection)for(const border of currentElevationEdges)border.points=border.points.map(projection.edge);
  if(currentElevationEdges.length)currentRenderObjects.push(drawContourStrokes(currentGameScene,buildRimStrokes(currentElevationEdges,currentCellPosition,currentRenderOptions),currentGroundDepth+0.99));
  if(currentHasElevation){
-  const currentOcclusionSources=currentRenderObjects.filter(currentRenderObject=>currentRenderObject.getData?.('fieldOcclusionBaseAlpha')!==undefined);
-  for(const currentSourceObject of currentOcclusionSources)currentSourceObject.setData('fieldOcclusionCellSources',currentOcclusionSources);
+  const currentOcclusionSources=currentRenderObjects.filter(currentRenderObject=>currentRenderObject.getData?.(OCCLUSION_BASE_ALPHA)!==undefined);
+  for(const currentSourceObject of currentOcclusionSources)currentSourceObject.setData(OCCLUSION_CELL_SOURCES,currentOcclusionSources);
   for(const currentRenderObject of currentRenderObjects){
-   if(currentRenderObject.getData?.('fieldOcclusionBaseAlpha')!==undefined)continue;
-   currentRenderObject.setData?.('fieldOcclusionEdgeSources',currentOcclusionSources);
-   currentRenderObject.setData?.('fieldOcclusionEdgeBaseAlpha',currentRenderObject.alpha??1);
+   if(currentRenderObject.getData?.(OCCLUSION_BASE_ALPHA)!==undefined)continue;
+   currentRenderObject.setData?.(OCCLUSION_EDGE_SOURCES,currentOcclusionSources);
+   currentRenderObject.setData?.(OCCLUSION_EDGE_ALPHA,currentRenderObject.alpha??1);
   }
  }
  for(const currentRenderObject of currentRenderObjects)applyTerrainAmbientTint(currentRenderObject,currentMapSurface);
@@ -367,9 +372,9 @@ export function drawLayeredFieldBillboard(currentGameScene,currentObjectRecord,c
 }
 
 export function markFieldOcclusionObject(currentRenderObject,currentPanelPoints){
- currentRenderObject.setData?.('fieldOcclusionBaseAlpha',currentRenderObject.alpha??1);
+ currentRenderObject.setData?.(OCCLUSION_BASE_ALPHA,currentRenderObject.alpha??1);
  if(currentPanelPoints)currentRenderObject.setData?.(TERRAIN_POLYGON_KEY,currentPanelPoints);
- if(currentPanelPoints)currentRenderObject.setData?.('fieldOcclusionBounds',{x:Math.min(...currentPanelPoints.map(currentPanelPoint=>currentPanelPoint.x)),y:Math.min(...currentPanelPoints.map(currentPanelPoint=>currentPanelPoint.y)),width:Math.max(...currentPanelPoints.map(currentPanelPoint=>currentPanelPoint.x))-Math.min(...currentPanelPoints.map(currentPanelPoint=>currentPanelPoint.x)),height:Math.max(...currentPanelPoints.map(currentPanelPoint=>currentPanelPoint.y))-Math.min(...currentPanelPoints.map(currentPanelPoint=>currentPanelPoint.y))});
+ if(currentPanelPoints)currentRenderObject.setData?.(OCCLUSION_BOUNDS,{x:Math.min(...currentPanelPoints.map(currentPanelPoint=>currentPanelPoint.x)),y:Math.min(...currentPanelPoints.map(currentPanelPoint=>currentPanelPoint.y)),width:Math.max(...currentPanelPoints.map(currentPanelPoint=>currentPanelPoint.x))-Math.min(...currentPanelPoints.map(currentPanelPoint=>currentPanelPoint.x)),height:Math.max(...currentPanelPoints.map(currentPanelPoint=>currentPanelPoint.y))-Math.min(...currentPanelPoints.map(currentPanelPoint=>currentPanelPoint.y))});
  return currentRenderObject;
 }
 
@@ -385,13 +390,38 @@ export function containsFieldOpaquePixel(currentSceneObject,currentWorldPoint){
  return currentPixelAlpha!==null&&currentPixelAlpha>=FIELD_OCCLUSION_ALPHA_THRESHOLD;
 }
 
-export function updateFieldActorOcclusion(currentGameScene){
+// 이미 배우와 불투명 픽셀이 겹친 전경만 비교한다. 같은 픽셀에 n겹이
+// 쌓여도 남는 투과율이 한 겹 이상이 되도록 각 면의 상한을 구한다.
+function limitStackedOcclusion(fadedObjects){
+ if(fadedObjects.size<2)return;
+ const layers=Array.from(fadedObjects,object=>({
+  object, bounds:object.getData(OCCLUSION_BOUNDS)??object.getBounds(), count:1,
+ }));
+ for(let index=0;index<layers.length;index++){
+  const layer=layers[index], a=layer.bounds;
+  for(let next=index+1;next<layers.length;next++){
+   const other=layers[next];
+   const b=other.bounds;
+   if(a.x>=b.x+b.width||b.x>=a.x+a.width||a.y>=b.y+b.height||b.y>=a.y+a.height)continue;
+   layer.count++;
+   other.count++;
+  }
+ }
+ for(const {object,count} of layers){
+  if(count===1)continue;
+  const ratio=1-(1-FIELD_OCCLUSION_ALPHA)**(1/count);
+  object.setAlpha(Math.min(object.alpha,object.getData(OCCLUSION_BASE_ALPHA)*ratio));
+ }
+}
+
+export function updateFieldActorOcclusion(currentGameScene,{limitStackedAlpha=false}={}){
+ const fadedObjects=limitStackedAlpha?new Set():null;
  const fadedTowers=[],fadedObstacles=[];
  const currentActorRecords=currentGameScene.children.list.filter(currentSceneObject=>currentSceneObject.visible&&currentSceneObject.getBounds&&(currentSceneObject.getData?.(RENDER_DATA.selection)||currentSceneObject.getData?.(RENDER_DATA.actorVisible))).map(currentActorObject=>({object:currentActorObject,bounds:currentActorObject.getBounds(),depth:currentActorObject.depth}));
  for(const currentSceneObject of currentGameScene.children.list){
-  const currentBaseAlpha=currentSceneObject.getData?.('fieldOcclusionBaseAlpha');
+  const currentBaseAlpha=currentSceneObject.getData?.(OCCLUSION_BASE_ALPHA);
   if(currentBaseAlpha===undefined||!currentSceneObject.visible)continue;
-  const currentObjectBounds=currentSceneObject.getData('fieldOcclusionBounds')??currentSceneObject.getBounds();
+  const currentObjectBounds=currentSceneObject.getData(OCCLUSION_BOUNDS)??currentSceneObject.getBounds();
   const hiddenActor=currentActorRecords.find(currentActorRecord=>{
    if(!shouldFadeFieldOccluder(currentObjectBounds,currentSceneObject.depth,currentActorRecord.bounds,currentActorRecord.depth))return false;
    // 발 기준점 아래에서 시작하는 면은 같은 높이의 앞 칸에 발끝만 닿아도 깜박일 수 있다.
@@ -413,6 +443,7 @@ export function updateFieldActorOcclusion(currentGameScene){
   });
   currentSceneObject.setAlpha(currentBaseAlpha*(hiddenActor?FIELD_OCCLUSION_ALPHA:1));
   if(!hiddenActor)continue;
+  if(currentBaseAlpha>0)fadedObjects?.add(currentSceneObject);
   const kind=currentSceneObject.getData(FIELD_OCCLUSION_KEY);
   if(kind===FIELD_SCENERY_KIND.tower)fadedTowers.push({hiddenActor,depth:currentSceneObject.depth});
   if(kind===OBSTACLE_OCCLUSION_KIND)fadedObstacles.push({hiddenActor,object:currentSceneObject});
@@ -425,18 +456,23 @@ export function updateFieldActorOcclusion(currentGameScene){
  // 윗면·측벽 중 실제로 가리는 면이 있으면 같은 타일 전체를 함께 감쇠한다.
  const currentFadedCellSources=new Set();
  for(const currentSceneObject of currentGameScene.children.list){
-  const currentCellSources=currentSceneObject.getData?.('fieldOcclusionCellSources');
-  if(currentCellSources&&currentSceneObject.alpha<currentSceneObject.getData('fieldOcclusionBaseAlpha'))currentFadedCellSources.add(currentCellSources);
+  const currentCellSources=currentSceneObject.getData?.(OCCLUSION_CELL_SOURCES);
+  if(currentCellSources&&currentSceneObject.alpha<currentSceneObject.getData(OCCLUSION_BASE_ALPHA))currentFadedCellSources.add(currentCellSources);
  }
- for(const currentCellSources of currentFadedCellSources)for(const currentSourceObject of currentCellSources)currentSourceObject.setAlpha(currentSourceObject.getData('fieldOcclusionBaseAlpha')*FIELD_OCCLUSION_ALPHA);
+ for(const currentCellSources of currentFadedCellSources)for(const currentSourceObject of currentCellSources){
+  const baseAlpha=currentSourceObject.getData(OCCLUSION_BASE_ALPHA);
+  currentSourceObject.setAlpha(baseAlpha*FIELD_OCCLUSION_ALPHA);
+  if(currentSourceObject.visible&&baseAlpha>0)fadedObjects?.add(currentSourceObject);
+ }
+ if(fadedObjects)limitStackedOcclusion(fadedObjects);
  // 경계선은 별도 겹침 판정 없이 같은 타일 면의 감쇠율을 따른다.
  for(const currentSceneObject of currentGameScene.children.list){
-  const currentEdgeSources=currentSceneObject.getData?.('fieldOcclusionEdgeSources');
+  const currentEdgeSources=currentSceneObject.getData?.(OCCLUSION_EDGE_SOURCES);
   if(!currentEdgeSources||!currentSceneObject.visible)continue;
   const currentFadeRatio=Math.min(1,...currentEdgeSources.map(currentSourceObject=>{
-   const currentSourceAlpha=currentSourceObject.getData('fieldOcclusionBaseAlpha');
+   const currentSourceAlpha=currentSourceObject.getData(OCCLUSION_BASE_ALPHA);
    return currentSourceAlpha>0?currentSourceObject.alpha/currentSourceAlpha:1;
   }));
-  currentSceneObject.setAlpha(currentSceneObject.getData('fieldOcclusionEdgeBaseAlpha')*currentFadeRatio);
+  currentSceneObject.setAlpha(currentSceneObject.getData(OCCLUSION_EDGE_ALPHA)*currentFadeRatio);
  }
 }
