@@ -33,18 +33,18 @@ export function buildRimStrokes(borders,cell,metrics){
 
 
 /** 네 칸이 공유하는 격자점에서 한 칸만 높거나 낮으면 그 칸으로 모서리를 당긴다.
- * 모든 면에서 같은 변위를 사용한다. 지도 밖, 교량, 한 단 경계는 고정한다. */
+ * 모든 면에서 같은 변위를 사용한다. 지도 경계와 교량, 높이가 세 종류 이상인 접점은 고정한다. */
 function cornerShift(vertex,surface,metrics){
  const cells=FIELD_CELL_CORNERS.map(([dx,dy])=>({column:vertex.column+dx,row:vertex.row+dy}));
  if(cells.some(({column,row})=>column<0||row<0||column>=surface.columns||row>=surface.rows))return;
  const heights=cells.map(cell=>readGroundSurfaceHeight(cell,surface));
  const high=Math.max(...heights),low=Math.min(...heights);
- if(high-low<2||cells.some(cell=>findBridgeSurface(cell,surface)))return;
- const isolated=heights.findIndex(height=>heights.filter(other=>Math.abs(other-height)<2).length===1);
+ if(high===low||cells.some(cell=>findBridgeSurface(cell,surface)))return;
+ const isolated=heights.findIndex(height=>heights.filter(other=>other===height).length===1);
  if(isolated<0||heights.some(height=>height!==low&&height!==high))return;
  const [dx,dy]=FIELD_CELL_CORNERS[isolated];
  const direction=rotateSurfacePosition({column:dx,row:dy},metrics.rotation);
- const amount=Math.min(.22,(high-low)*.058);
+ const amount=high-low===1 ? .10 : Math.min(.22,(high-low)*.058);
  return {x:(direction.column-direction.row)*metrics.tileWidth*amount,
          y:(direction.column+direction.row)*metrics.tileHeight*amount};
 }
