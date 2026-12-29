@@ -17,7 +17,7 @@ export const WORLD_UNIT_MIGRATION = 1.3;
 export const TOWN_TILE_WIDTH = 80;
 export const TOWN_TILE_HEIGHT = 40;
 export const FIELD_TILE_BOUNDARY_ALPHA = 0.7;
-export const FIELD_HEIGHT_CHANGE_STYLE = Object.freeze({color:0x342918,width:1.5,alpha:0.78});
+export const FIELD_HEIGHT_CHANGE_STYLE = Object.freeze({color:0x342918,width:1,alpha:0.23});
 export const FIELD_ELEVATION_EDGE_STYLE = Object.freeze({color:0x303030,width:1,alpha:0.25});
 // 바닥 재질 경계는 높이·측벽 경계와 별도로 관리한다.
 export const FIELD_GROUND_EDGE_STYLE = Object.freeze({color:0x5a5a5a,width:1,alpha:0.22});

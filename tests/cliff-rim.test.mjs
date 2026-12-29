@@ -62,3 +62,15 @@ test('높은 모서리를 공유하는 네 윗면과 양쪽 측벽의 투영이 
  surface.elevations[1][1]=1;
  assert.equal(cliffProjection({column:1,row:1},surface,metrics,[]),undefined);
 });
+
+test('통행 가능한 한 단 턱은 높은 절벽보다 옅게 표시하고 평지에는 선을 추가하지 않는다',()=>{
+ const cell={column:1,row:1};
+ const surface={columns:3,rows:3,elevations:[[2,2,2],[2,2,1],[2,0,2]]};
+ const borders=buildElevationBorders(cell,surface,metrics);
+ assert.deepEqual(borders.map(border=>border.drop),[1,2]);
+ const [step]=buildRimStrokes([borders[0]],cell,metrics);
+ const cliff=buildRimStrokes([borders[1]],cell,metrics);
+ assert.equal(step.style.width,1);
+ assert.ok(step.style.alpha>0 && step.style.alpha<=.25);
+ assert.ok(cliff.some(stroke=>stroke.style.alpha>step.style.alpha));
+});
