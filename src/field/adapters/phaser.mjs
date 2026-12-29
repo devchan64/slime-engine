@@ -87,12 +87,32 @@ export function applyTerrainAmbientTint(currentRenderObject,currentMapSurface){
  return currentRenderObject;
 }
 
+const STEP_UVS=[.15,.4,.85,.4,.85,.6,.15,.6];
+const STEP_TOP_LIGHT=.94;
+const STEP_BASE_LIGHT=.66;
+
+// 경사로의 삼각 측면과 계단은 원래 벽면을 유지한다. 투영 변형 전 양 끝 높이를 비교한다.
+function isLevelStep(points,height){
+ return Math.abs(points[3].y-points[0].y-height)<1e-6 &&
+        Math.abs(points[2].y-points[1].y-height)<1e-6;
+}
+
+// 지면과 같은 텍스처 한 장에 주변광과 턱 아래쪽의 그늘을 함께 적용한다.
+function shadeStep(panel){
+ for(const [index,vertex] of panel.vertices.entries()){
+  const light=FIELD_QUAD_TRIANGLES[index]<2?STEP_TOP_LIGHT:STEP_BASE_LIGHT;
+  const channel=shift=>Math.round(((vertex.color>>shift)&255)*light);
+  vertex.color=(channel(16)<<16)|(channel(8)<<8)|channel(0);
+ }
+}
+
 export function drawFieldCellObjects(currentGameScene,currentCellPosition,currentMapSurface,currentRenderOptions,currentTextureKeys,currentRenderDepth,currentShowMesh=false,currentBillboardRecords=currentMapSurface.objects??[]){
  const currentGroundDepth=currentRenderOptions.groundDepth??resolveBillboardGroundDepth(currentCellPosition,currentMapSurface,currentRenderOptions,currentRenderDepth,currentBillboardRecords);
  const currentCellFaces=buildFieldCellGeometry(currentCellPosition,currentMapSurface,currentRenderOptions);
  const currentHasElevation=readSurfaceHeight(currentCellPosition,currentMapSurface)>0;
  const currentTreadCount=currentCellFaces.filter(currentFaceRecord=>currentFaceRecord.kind===FIELD_FACE_KIND.tread).length;
  const currentRenderObjects=[];
+ const stepPanels=[];
  const ground=currentCellFaces.find(face=>face.kind===FIELD_FACE_KIND.ground);
  const projection=ground&&cliffProjection(currentCellPosition,currentMapSurface,currentRenderOptions,ground.points);
  const projectEdges=edges=>projection?edges.map(edge=>edge.map(projection.edge)):edges;
@@ -115,12 +135,20 @@ export function drawFieldCellObjects(currentGameScene,currentCellPosition,curren
   const currentTextureKey=currentTextureKeys[currentFaceRecord.kind];
   if(!currentGameScene.textures.exists(currentTextureKey))throw Error('필드 텍스처 누락: '+currentTextureKey);
   if(currentFaceRecord.kind===FIELD_FACE_KIND.cliff){
-   const currentSourceImage=currentGameScene.textures.get(currentTextureKey).getSourceImage();
-   const currentWallLayers=buildFieldCliffTextureLayers(currentFaceRecord.points,currentSourceImage.width,currentSourceImage.height);
-   for(const currentWallLayer of currentWallLayers){
-    const currentWallPanel=drawFieldTexturePanel(currentGameScene,currentWallLayer.points,currentTextureKey,currentFaceDepth,currentWallLayer.uvCorners);
-    markFieldOcclusionObject(currentWallPanel,currentWallLayer.points);
-    currentRenderObjects.push(currentWallPanel);
+   if(ground&&isLevelStep(face.points,currentRenderOptions.elevationHeight)){
+    const material=currentTextureKeys.underlay??currentTextureKeys.ground;
+    const panel=drawFieldTexturePanel(currentGameScene,currentFaceRecord.points,material,currentFaceDepth,STEP_UVS);
+    markFieldOcclusionObject(panel,currentFaceRecord.points);
+    stepPanels.push(panel);
+    currentRenderObjects.push(panel);
+   }else{
+    const currentSourceImage=currentGameScene.textures.get(currentTextureKey).getSourceImage();
+    const currentWallLayers=buildFieldCliffTextureLayers(currentFaceRecord.points,currentSourceImage.width,currentSourceImage.height);
+    for(const currentWallLayer of currentWallLayers){
+     const currentWallPanel=drawFieldTexturePanel(currentGameScene,currentWallLayer.points,currentTextureKey,currentFaceDepth,currentWallLayer.uvCorners);
+     markFieldOcclusionObject(currentWallPanel,currentWallLayer.points);
+     currentRenderObjects.push(currentWallPanel);
+    }
    }
   }else{
    const currentUvCorners=currentFaceRecord.kind===FIELD_FACE_KIND.tread?[0,0,1/currentTreadCount,0,1/currentTreadCount,1,0,1]:undefined;
@@ -168,6 +196,7 @@ export function drawFieldCellObjects(currentGameScene,currentCellPosition,curren
   }
  }
  for(const currentRenderObject of currentRenderObjects)applyTerrainAmbientTint(currentRenderObject,currentMapSurface);
+ for(const panel of stepPanels)shadeStep(panel);
  return currentRenderObjects;
 }
 

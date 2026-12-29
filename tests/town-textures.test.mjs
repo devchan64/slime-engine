@@ -193,3 +193,30 @@ for (const renderKind of ['field','battle']) {
     assert.equal(released(),1);
   });
 }
+
+test('한 단 측면은 지면과 주변광을 공유하고 두 단 절벽과 가림 영역을 유지한다',()=>{
+ const {scene}=fixture();
+ scene.scale={displayScale:{x:1}};
+ scene.cameras={main:{zoom:1}};
+ scene.textures={exists:()=>true,get:()=>({getSourceImage:()=>({width:64,height:64})})};
+ scene.add.graphics=()=>Object.assign(new EventEmitter(),{
+  setDepth(){return this;},clear(){},lineStyle(){},lineBetween(){}
+ });
+ scene.add.mesh=(x,y,key,frame,points)=>({
+  type:'Mesh',key,points,vertices:Array.from({length:6},()=>({color:0xffffff})),
+  data:new Map(),setData(k,v){this.data.set(k,v);},getData(k){return this.data.get(k);},
+  setDepth(){},setOrtho(){}
+ });
+ const surface={columns:3,rows:3,elevations:[[2,2,2],[2,2,1],[2,0,2]],ambientTint:'#80c0ff'};
+ const metrics={tileWidth:80,tileHeight:40,elevationHeight:10,baseThickness:8,groundDepth:5};
+ const panels=drawFieldCellObjects(scene,{column:1,row:1},surface,metrics,{ground:'grass',cliff:'rock'},5)
+  .filter(p=>p.type==='Mesh');
+ assert.deepEqual(panels.map(p=>p.key),['grass','rock','grass']);
+ const [step,wall,ground]=panels;
+ assert.equal(step.vertices[0].color,0x78b4f0);
+ assert.equal(step.vertices[2].color,0x547fa8);
+ assert.equal(wall.vertices[0].color,0x80c0ff);
+ assert.equal(ground.vertices[0].color,0x80c0ff);
+ assert.equal(step.getData('fieldOcclusionBaseAlpha'),1);
+ assert.equal(step.getData('fieldOcclusionCellSources').length,3);
+});
