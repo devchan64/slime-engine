@@ -47,15 +47,22 @@ export function buildFieldPanelVertices(currentPanelPoints){
 }
 
 /** 높은 평면의 단차 모서리만 반환한다. 같은 높이의 평면 이음새는 제외하고 계단 접합부는 포함한다. 계단 자체는 각 디딤면에서 그린다. */
-export function buildFieldElevationEdges(currentCellPosition,currentMapSurface,currentRenderOptions=FIELD_RENDER_METRICS){
+export function buildFieldElevationEdges(cell,surface,options){
+ return buildElevationBorders(cell,surface,options).map(border=>border.points);
+}
+
+export function buildElevationBorders(currentCellPosition,currentMapSurface,currentRenderOptions=FIELD_RENDER_METRICS){
  if(findSurfaceStair(currentCellPosition,currentMapSurface))return [];
  const currentCellHeight=readSurfaceHeight(currentCellPosition,currentMapSurface);
  const currentCornerPoints=FIELD_CELL_CORNERS.map(([currentColumnOffset,currentRowOffset])=>projectSurfaceVertex({column:currentCellPosition.column+currentColumnOffset,row:currentCellPosition.row+currentRowOffset,height:currentCellHeight*currentRenderOptions.elevationHeight},currentRenderOptions));
  return FIELD_BOUNDARY_NEIGHBORS.flatMap(currentNeighborOffset=>{
   const currentNeighborCell={column:currentCellPosition.column+currentNeighborOffset.column,row:currentCellPosition.row+currentNeighborOffset.row};
-  if(currentNeighborCell.column<0||currentNeighborCell.row<0||currentNeighborCell.column>=currentMapSurface.columns||currentNeighborCell.row>=currentMapSurface.rows
-    ||(readSurfaceHeight(currentNeighborCell,currentMapSurface)>currentCellHeight||(readSurfaceHeight(currentNeighborCell,currentMapSurface)===currentCellHeight&&!findSurfaceStair(currentNeighborCell,currentMapSurface))))return [];
-  return [currentNeighborOffset.edge.map(currentCornerIndex=>currentCornerPoints[currentCornerIndex])];
+  if(currentNeighborCell.column<0||currentNeighborCell.row<0||currentNeighborCell.column>=currentMapSurface.columns||currentNeighborCell.row>=currentMapSurface.rows)return [];
+  const drop=currentCellHeight-readSurfaceHeight(currentNeighborCell,currentMapSurface);
+  const stair=findSurfaceStair(currentNeighborCell,currentMapSurface);
+  if(drop<0||(drop===0&&!stair))return [];
+  const points=currentNeighborOffset.edge.map(index=>currentCornerPoints[index]);
+  return [{points,drop:stair?0:drop,side:currentNeighborOffset.edge[0]}];
  });
 }
 

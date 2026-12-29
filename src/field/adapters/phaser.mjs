@@ -1,10 +1,11 @@
+import {buildRimStrokes} from '../cliff-rim.mjs';
 import {drawFieldContactGradient} from '../../core/contact-shadow.mjs';
 import {cachedGroundTile, cacheShadowTiles} from './static-textures.mjs';
 import {cacheStaticGraphicBounds} from './static-graphics.mjs';
-import {RENDER_DATA, FIELD_HEIGHT_CHANGE_STYLE, TERRAIN_DEPTH, TERRAIN_MATERIAL_BOUNDARY_ENABLED, resolveMapRenderOptions, BILLBOARD_RENDER_SCALE, FIELD_ELEVATION_EDGE_STYLE, FIELD_GROUND_EDGE_STYLE, FIELD_MESH_BOUNDARY_STYLE, FIELD_SAFE_TOWER_PROFILE, FIELD_SAFE_AURA_PROFILE, resolveFieldActorContactShadow} from '../../core/render-constants.mjs';
+import {RENDER_DATA, TERRAIN_DEPTH, TERRAIN_MATERIAL_BOUNDARY_ENABLED, resolveMapRenderOptions, BILLBOARD_RENDER_SCALE, FIELD_ELEVATION_EDGE_STYLE, FIELD_GROUND_EDGE_STYLE, FIELD_MESH_BOUNDARY_STYLE, FIELD_SAFE_TOWER_PROFILE, FIELD_SAFE_AURA_PROFILE, resolveFieldActorContactShadow} from '../../core/render-constants.mjs';
 import {LEGACY_TOWER_TEXTURE} from './legacy-assets.mjs';
 import {readGroundSurfaceHeight, FIELD_RENDER_METRICS, rotateSurfacePosition, readSurfaceHeight, findSurfaceStair} from '../../surface/field-surface.mjs';
-import {FIELD_FACE_KIND, FIELD_QUAD_TRIANGLES, FIELD_CELL_CORNERS, FIELD_BOUNDARY_NEIGHBORS, resolveFieldSurfaceDepth, buildFieldCellGeometry, buildFieldPanelVertices, buildFieldElevationEdges, buildFieldMaterialEdges, buildFieldRoadEdges, buildFieldCliffEdges, buildFieldCliffTextureLayers, resolveTerrainAmbientTint, resolveFieldAuraUvs} from '../terrain.mjs';
+import {FIELD_FACE_KIND, FIELD_QUAD_TRIANGLES, FIELD_CELL_CORNERS, FIELD_BOUNDARY_NEIGHBORS, resolveFieldSurfaceDepth, buildFieldCellGeometry, buildFieldPanelVertices, buildElevationBorders, buildFieldMaterialEdges, buildFieldRoadEdges, buildFieldCliffEdges, buildFieldCliffTextureLayers, resolveTerrainAmbientTint, resolveFieldAuraUvs} from '../terrain.mjs';
 import {TILE_INTERSECTION, usesTileAnchor, FIELD_SCENERY_KIND, resolveBillboardGroundDepth, resolveBillboardIntersectionOffset, resolveBillboardAnchorOffset, resolveBillboardDepthOffset, BILLBOARD_FRONT_DEPTH_OFFSET, BILLBOARD_ANCHORED_LAYER_OFFSET, resolveFieldSceneryPlacement} from '../placement.mjs';
 import {resolveMonsterFieldShadow, BILLBOARD_SHADOW_PROFILE, buildBillboardShadowPolygon, clipBillboardShadowPolygon, buildBillboardShadowLayers, buildBuildingShadowLayers} from '../shadows.mjs';
 import {FIELD_OCCLUSION_ALPHA, shouldFadeFieldOccluder, FIELD_OCCLUSION_SAMPLE_COUNT, FIELD_OCCLUSION_ALPHA_THRESHOLD, containsFieldOcclusionPoint} from '../occlusion.mjs';
@@ -51,20 +52,29 @@ export function drawFieldTexturePanel(currentGameScene,currentPanelPoints,curren
 
 /** 화면 CSS 픽셀 기준 두께를 유지하며 배율 변경 때만 선을 다시 그린다. */
 export function drawFieldElevationOutline(currentGameScene,currentEdgeSegments,currentRenderDepth,currentOutlineStyle=FIELD_ELEVATION_EDGE_STYLE){
+ return drawContourStrokes(currentGameScene,currentEdgeSegments.map(points=>({points,style:currentOutlineStyle})),currentRenderDepth);
+}
+
+function drawContourStrokes(currentGameScene,strokes,currentRenderDepth){
  const currentEdgeGraphic=currentGameScene.add.graphics().setDepth(currentRenderDepth);
  let previousStrokeWidth=null;
  const synchronizeElevationWidth=()=>{
-  const currentStrokeWidth=currentOutlineStyle.width*currentGameScene.scale.displayScale.x/currentGameScene.cameras.main.zoom;
+  const currentStrokeWidth=currentGameScene.scale.displayScale.x/currentGameScene.cameras.main.zoom;
   if(currentStrokeWidth===previousStrokeWidth)return;
   previousStrokeWidth=currentStrokeWidth;
   currentEdgeGraphic.clear();
-  currentEdgeGraphic.lineStyle(currentStrokeWidth,currentOutlineStyle.color,currentOutlineStyle.alpha);
-  for(const [currentStartPoint,currentEndPoint] of currentEdgeSegments)currentEdgeGraphic.lineBetween(currentStartPoint.x,currentStartPoint.y,currentEndPoint.x,currentEndPoint.y);
+  for(const {points,style} of strokes){
+   currentEdgeGraphic.lineStyle(currentStrokeWidth*style.width,style.color,style.alpha);
+   for(let index=1;index<points.length;index++){
+    const from=points[index-1],to=points[index];
+    currentEdgeGraphic.lineBetween(from.x,from.y,to.x,to.y);
+   }
+  }
  };
  synchronizeElevationWidth();
  currentGameScene.events.on('postupdate',synchronizeElevationWidth);
  currentEdgeGraphic.once('destroy',()=>currentGameScene.events.off('postupdate',synchronizeElevationWidth));
- return cacheStaticGraphicBounds(currentEdgeGraphic,currentEdgeSegments.flat());
+ return cacheStaticGraphicBounds(currentEdgeGraphic,strokes.flatMap(stroke=>stroke.points));
 }
 
 export function applyTerrainAmbientTint(currentRenderObject,currentMapSurface){
@@ -139,8 +149,8 @@ export function drawFieldCellObjects(currentGameScene,currentCellPosition,curren
   const currentMaterialEdges=buildFieldMaterialEdges(currentCellPosition,currentMapSurface,currentTextureKeys.resolveGroundMaterial,currentRenderOptions,currentTextureKeys.blends);
   if(currentMaterialEdges.length)currentRenderObjects.push(drawFieldElevationOutline(currentGameScene,currentMaterialEdges,currentGroundDepth+.99,FIELD_GROUND_EDGE_STYLE));
  }
- const currentElevationEdges=buildFieldElevationEdges(currentCellPosition,currentMapSurface,currentRenderOptions);
- if(currentElevationEdges.length)currentRenderObjects.push(drawFieldElevationOutline(currentGameScene,currentElevationEdges,currentGroundDepth+0.99,FIELD_HEIGHT_CHANGE_STYLE));
+ const currentElevationEdges=buildElevationBorders(currentCellPosition,currentMapSurface,currentRenderOptions);
+ if(currentElevationEdges.length)currentRenderObjects.push(drawContourStrokes(currentGameScene,buildRimStrokes(currentElevationEdges,currentCellPosition,currentRenderOptions),currentGroundDepth+0.99));
  if(currentHasElevation){
   const currentOcclusionSources=currentRenderObjects.filter(currentRenderObject=>currentRenderObject.getData?.('fieldOcclusionBaseAlpha')!==undefined);
   for(const currentSourceObject of currentOcclusionSources)currentSourceObject.setData('fieldOcclusionCellSources',currentOcclusionSources);
