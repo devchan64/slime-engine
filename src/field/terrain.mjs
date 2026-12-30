@@ -88,8 +88,9 @@ export function buildElevationBorders(currentCellPosition,currentMapSurface,curr
   if(drop<0||(drop===0&&!stair))return [];
   if(drop===1 && currentMapSurface.terrainRelief?.smoothSteps && currentNeighborOffset.edge.every(index=>{
    const [dx,dy]=FIELD_CELL_CORNERS[index];
-   return readRoadSurfaceVertexHeight(currentCellPosition,dx,dy,currentMapSurface)===
-    readRoadSurfaceVertexHeight(currentNeighborCell,dx-currentNeighborOffset.column,dy-currentNeighborOffset.row,currentMapSurface);
+   // 완만한 단은 재질 음영으로 구분하고 절벽 외곽선은 생략한다.
+   return readRoadSurfaceVertexHeight(currentCellPosition,dx,dy,currentMapSurface)-
+    readRoadSurfaceVertexHeight(currentNeighborCell,dx-currentNeighborOffset.column,dy-currentNeighborOffset.row,currentMapSurface) < 1;
   }))return [];
   const points=currentNeighborOffset.edge.map(index=>currentCornerPoints[index]);
   return [{points,drop:stair?0:drop,side:currentNeighborOffset.edge[0]}];

@@ -70,3 +70,15 @@ test('절벽 아래 음영은 높이에 비례하고 모서리에서 중첩되�
  assert.equal(groundCornerLight(origin,surface,metrics),undefined);
  assert.equal(groundCornerLight(cell,{...surface,terrainRelief:undefined},metrics),undefined);
 });
+
+test('꺾이는 한 단의 양쪽 측면은 높이가 같고 같은 층은 틈 없이 이어진다',()=>{
+ const surface={columns:2,rows:2,elevations:[[1,0],[0,0]],terrainRelief:{...relief,stepRiseRatio:.375}};
+ const corner=(column,row)=>readRoadSurfaceVertexHeight({column,row},.5-column,.5-row,surface);
+ assert.equal(corner(0,0)-corner(1,0),.375);
+ assert.equal(corner(0,0)-corner(0,1),.375);
+ assert.equal(corner(1,1),corner(0,1));
+ for(const [ratio,expected] of [[-1,0],[2,1],[NaN,0]]){
+  surface.terrainRelief.stepRiseRatio=ratio;
+  assert.equal(corner(0,0)-corner(0,1),expected);
+ }
+});

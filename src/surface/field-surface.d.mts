@@ -7,7 +7,7 @@ export type SurfacePoint = {x:number;y:number};
 export type SurfaceStair = {cell:SurfacePosition;lower:SurfacePosition};
 /** 셀 수와 고도, 계단·교량 및 회전 원본을 포함하는 지형 입력. */
 export type SurfaceRecord = {terrainRelief?:Readonly<{
-  smoothSteps:boolean; cliffShadow:number; levelMaterials:readonly string[];
+  smoothSteps:boolean; stepRiseRatio?:number; cliffShadow:number; levelMaterials:readonly string[];
 }>;smoothPavedRoads?:boolean;bridgeTextureKeys?:Readonly<Record<'connection'|'farm-timber'|'stone'|'timber',string>>;id?:string;terrainRows?:string[];terrainCodes?:Record<string,string>;ambientTint?:string;bridges?:TerrainBridge[];columns:number;rows:number;elevations?:number[][];heightSource?:{surface:SurfaceRecord;
   /** 현재 셀을 고도 원본의 셀로 역변환한다. */
   position:(currentCellPosition:SurfacePosition)=>SurfacePosition};elevationTiles?:SurfaceStair[];elevationTileIndex?:ReadonlyMap<string,SurfaceStair>};
