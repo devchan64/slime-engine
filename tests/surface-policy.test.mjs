@@ -102,3 +102,21 @@ test('공용 단차는 네 칸의 모든 한 단 배치에서 회전해도 같�
   }
  }
 });
+
+test('길 옆 한 칸의 평탄한 갓길에서는 재질 경계가 아닌 실제 높이차에만 단차선을 그린다',()=>{
+ const surface={
+  columns:3,rows:3,elevations:[[0,0,0],[1,1,1],[1,1,1]],
+  terrainRows:['mmm','mmm','rrr'],terrainCodes:{m:'mud',r:'dirt-road'},
+  terrainRelief:{...DEFAULT_TERRAIN_RELIEF,levelMaterials:[]},
+ };
+ for(let rotation=0;rotation<4;rotation++){
+  const view=rotatedSurface(surface,rotation);
+  const bordersAt=row=>buildElevationBorders(toView({column:1,row},surface,rotation),view);
+  assert.deepEqual(bordersAt(0),[]);
+  assert.deepEqual(bordersAt(2),[]);
+  const shoulder=bordersAt(1);
+  assert.equal(shoulder.length,1);
+  assert.equal(shoulder[0].drop,1);
+  assert.equal(shoulder[0].side,rotation);
+ }
+});
