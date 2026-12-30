@@ -3,12 +3,12 @@ import {readGroundSurfaceHeight,rotateSurfacePosition,findBridgeSurface} from '.
 import {FIELD_CELL_CORNERS} from './terrain.mjs';
 
 const SHADE = {color:0x302932,width:3,alpha:.16};
-const LIP = {color:0x39313a,width:1.1,alpha:.51};
+const LIP = {color:0x39313a,width:1.5,alpha:.54};
 const LIGHT = {color:0xfff3d9,width:1,alpha:.38};
 const SAMPLES = 8;
 
 /** 양 끝은 이웃 면과 공유한다. 셀과 방향으로 굴곡을 고정해 확대와 다시 그리기에도 같은 형태를 유지한다. */
-export function buildRimStrokes(borders,cell,metrics,style){
+export function buildRimStrokes(borders,cell,metrics){
  return borders.flatMap(({points,drop,side,shifts})=>{
   if(drop<=1)return [{points:contour(points,shifts),style:FIELD_HEIGHT_CHANGE_STYLE}];
   const [start,end]=points;
@@ -27,9 +27,12 @@ export function buildRimStrokes(borders,cell,metrics,style){
    });
   }
   rim.push(end);
-  const light=rim.slice(2,6).map(({x,y})=>({x,y:y+direction*inset*.4}));
-  const lip=style?{...LIP,alpha:LIP.alpha*(1-style.cover)}:LIP;
-  return [{points:rim,style:SHADE},{points:rim,style:lip},{points:light,style:LIGHT}];
+  // 양 끝에서 밝은 선도 윗면 경계에 합류시켜 인접 셀 사이에 틈을 남기지 않는다.
+  const light=rim.map(({x,y},index)=>({
+   x,y:y+direction*inset*.4*Math.sin(Math.PI*index/SAMPLES),
+  }));
+  // 재질의 cover는 측벽에만 적용한다. 윗면 윤곽은 모든 재질에서 같은 대비를 유지한다.
+  return [{points:rim,style:SHADE},{points:light,style:LIGHT},{points:rim,style:LIP}];
  });
 }
 

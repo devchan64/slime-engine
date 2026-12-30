@@ -75,8 +75,8 @@ test('통행 가능한 한 단 턱은 높은 절벽보다 옅게 표시하고 �
  assert.deepEqual(borders.map(border=>border.drop),[1,2]);
  const [step]=buildRimStrokes([borders[0]],cell,metrics);
  const cliff=buildRimStrokes([borders[1]],cell,metrics);
- assert.equal(step.style.width,1);
- assert.ok(step.style.alpha>0 && step.style.alpha<=.25);
+ assert.equal(step.style.width,1.25);
+ assert.equal(step.style.alpha,.42);
  assert.ok(cliff.some(stroke=>stroke.style.alpha>step.style.alpha));
 });
 
@@ -159,4 +159,30 @@ test('경사 측벽은 인접한 수직벽의 세로 무늬 배율을 유지하�
  assert.equal(layer(18,0).uvCorners[5],0);
  assert.equal(layer(0,18).uvCorners[7],0);
  assert.deepEqual(layer(150,75).uvCorners,[0,0,1/3,0,1/3,.5,0,1]);
+});
+
+test('실제 턱이 남는 한 단과 절벽은 모든 재질에서 높은 쪽에만 같은 선을 그린다',()=>{
+ for(const drop of [1,3]){
+  for(const rotation of [0,1,2,3]){
+   const options={...metrics,rotation};
+   const cell={column:1,row:1};
+   let expected;
+   for(const defaultEdge of Object.values(TERRAIN_EDGE_PROFILES)){
+    const surface={columns:3,rows:3,elevations:[[0,0,0],[0,drop,0],[0,0,0]],
+     terrainRelief:{...DEFAULT_TERRAIN_RELIEF,defaultEdge,levelMaterials:[]}};
+    const borders=buildElevationBorders(cell,surface,options);
+    assert.equal(borders.length,4);
+    assert.deepEqual(buildElevationBorders({column:1,row:0},surface,options),[]);
+    const strokes=buildRimStrokes(borders,cell,options);
+    expected??=strokes;
+    assert.deepEqual(strokes,expected);
+    for(const {points} of borders){
+     const layers=strokes.filter(line=>line.points[0].x===points[0].x && line.points[0].y===points[0].y);
+     assert.equal(layers.length,drop===1?1:3);
+     for(const layer of layers)assert.deepEqual(layer.points.at(-1),points[1]);
+     assert.equal(layers.at(-1).style.alpha,drop===1 ? .42 : .54);
+    }
+   }
+  }
+ }
 });

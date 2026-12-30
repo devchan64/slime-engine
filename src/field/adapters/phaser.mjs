@@ -232,7 +232,7 @@ export function drawFieldCellObjects(currentGameScene,currentCellPosition,curren
   border.shifts=border.points.map(projection.edgeShift);
   border.points=border.points.map(projection.edge);
  }
- if(currentElevationEdges.length)currentRenderObjects.push(drawContourStrokes(currentGameScene,buildRimStrokes(currentElevationEdges,currentCellPosition,currentRenderOptions,style),currentGroundDepth+0.99));
+ if(currentElevationEdges.length)currentRenderObjects.push(drawContourStrokes(currentGameScene,buildRimStrokes(currentElevationEdges,currentCellPosition,currentRenderOptions),currentGroundDepth+0.99));
  if(currentHasElevation){
   const currentOcclusionSources=currentRenderObjects.filter(currentRenderObject=>currentRenderObject.getData?.(OCCLUSION_BASE_ALPHA)!==undefined);
   for(const currentSourceObject of currentOcclusionSources)currentSourceObject.setData(OCCLUSION_CELL_SOURCES,currentOcclusionSources);
