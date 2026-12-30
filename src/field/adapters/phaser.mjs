@@ -1,4 +1,4 @@
-import {buildRimStrokes,cliffProjection,contour,curvedPanel,edgeMaterial} from '../cliff-rim.mjs';
+import {buildRimStrokes,insetRim,cliffProjection,contour,curvedPanel,edgeMaterial} from '../cliff-rim.mjs';
 import {drawFieldContactGradient} from '../../core/contact-shadow.mjs';
 import {cachedGroundTile, cacheShadowTiles} from './static-textures.mjs';
 import {cacheStaticGraphicBounds} from './static-graphics.mjs';
@@ -71,7 +71,9 @@ function drawContourStrokes(currentGameScene,strokes,currentRenderDepth){
   if(currentStrokeWidth===previousStrokeWidth)return;
   previousStrokeWidth=currentStrokeWidth;
   currentEdgeGraphic.clear();
-  for(const {points,style} of strokes){
+  for(const stroke of strokes){
+   const {style}=stroke;
+   const points=insetRim(stroke.points,stroke.insetPixels,currentStrokeWidth);
    currentEdgeGraphic.lineStyle(currentStrokeWidth*style.width,style.color,style.alpha);
    for(let index=1;index<points.length;index++){
     const from=points[index-1],to=points[index];

@@ -5,12 +5,36 @@ import {FIELD_CELL_CORNERS} from './terrain.mjs';
 const SHADE = {color:0x302932,width:3,alpha:.16};
 const LIP = {color:0x39313a,width:1.5,alpha:.54};
 const LIGHT = {color:0xfff3d9,width:1,alpha:.38};
+const STEP_LIGHT = {color:0xfff3d9,width:1,alpha:.28};
+const MAX_INSET_SCALE = 2;
+
+/** 시계 방향 윤곽의 안쪽 법선으로 밝은 선을 옮긴다. 축소 시 작은 타일 밖으로 번지지 않게 제한한다. */
+export function insetRim(points,insetPixels,pixelScale){
+ if(!insetPixels)return points;
+ const inset=insetPixels*Math.min(pixelScale,MAX_INSET_SCALE);
+ return points.map(({x,y},index)=>{
+  const a=points[Math.max(0,index-1)],b=points[Math.min(points.length-1,index+1)];
+  const dx=b.x-a.x,dy=b.y-a.y;
+  const length=Math.hypot(dx,dy);
+  if(!length)return {x,y};
+  return {x:x-dy*inset/length,y:y+dx*inset/length};
+ });
+}
+
+function rimLayers(points,outline,light){
+ const insetPixels=(outline.width+light.width)/2;
+ return [{points,style:light,insetPixels},{points,style:outline}];
+}
 const SAMPLES = 8;
 
 /** 양 끝은 이웃 면과 공유한다. 셀과 방향으로 굴곡을 고정해 확대와 다시 그리기에도 같은 형태를 유지한다. */
 export function buildRimStrokes(borders,cell,metrics){
  return borders.flatMap(({points,drop,side,shifts})=>{
-  if(drop<=1)return [{points:contour(points,shifts),style:FIELD_HEIGHT_CHANGE_STYLE}];
+  if(drop<=1){
+   const edge=contour(points,shifts);
+   if(drop<=0)return [{points:edge,style:FIELD_HEIGHT_CHANGE_STYLE}];
+   return rimLayers(edge,FIELD_HEIGHT_CHANGE_STYLE,STEP_LIGHT);
+  }
   const [start,end]=points;
   const phase=cell.column*2.39+cell.row*4.17+side*1.71;
   const inset=Math.min(metrics.tileHeight*.095,drop*metrics.elevationHeight*.13);
@@ -27,12 +51,8 @@ export function buildRimStrokes(borders,cell,metrics){
    });
   }
   rim.push(end);
-  // 양 끝에서 밝은 선도 윗면 경계에 합류시켜 인접 셀 사이에 틈을 남기지 않는다.
-  const light=rim.map(({x,y},index)=>({
-   x,y:y+direction*inset*.4*Math.sin(Math.PI*index/SAMPLES),
-  }));
   // 재질의 cover는 측벽에만 적용한다. 윗면 윤곽은 모든 재질에서 같은 대비를 유지한다.
-  return [{points:rim,style:SHADE},{points:light,style:LIGHT},{points:rim,style:LIP}];
+  return [{points:rim,style:SHADE},...rimLayers(rim,LIP,LIGHT)];
  });
 }
 

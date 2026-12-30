@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {FIELD_RENDER_METRICS as metrics,FIELD_HEIGHT_CHANGE_STYLE} from '../src/core/render-constants.mjs';
 import {buildElevationBorders,buildFieldElevationEdges} from '../src/field/terrain.mjs';
-import {buildRimStrokes} from '../src/field/cliff-rim.mjs';
+import {buildRimStrokes,insetRim} from '../src/field/cliff-rim.mjs';
 
 test('회전해도 높은 절벽만 윗면 안쪽으로 굽고 판정용 끝점은 유지된다',()=>{
  const cell={column:1,row:1};
@@ -73,7 +73,7 @@ test('통행 가능한 한 단 턱은 높은 절벽보다 옅게 표시하고 �
  const surface={columns:3,rows:3,elevations:[[2,2,2],[2,2,1],[2,0,2]]};
  const borders=buildElevationBorders(cell,surface,metrics);
  assert.deepEqual(borders.map(border=>border.drop),[1,2]);
- const [step]=buildRimStrokes([borders[0]],cell,metrics);
+ const [,step]=buildRimStrokes([borders[0]],cell,metrics);
  const cliff=buildRimStrokes([borders[1]],cell,metrics);
  assert.equal(step.style.width,1.25);
  assert.equal(step.style.alpha,.42);
@@ -178,10 +178,29 @@ test('실제 턱이 남는 한 단과 절벽은 모든 재질에서 높은 쪽�
     assert.deepEqual(strokes,expected);
     for(const {points} of borders){
      const layers=strokes.filter(line=>line.points[0].x===points[0].x && line.points[0].y===points[0].y);
-     assert.equal(layers.length,drop===1?1:3);
+     assert.equal(layers.length,drop===1?2:3);
      for(const layer of layers)assert.deepEqual(layer.points.at(-1),points[1]);
      assert.equal(layers.at(-1).style.alpha,drop===1 ? .42 : .54);
     }
+   }
+  }
+ }
+});
+
+test('윗면 밝은 선은 네 방향에서 높은 셀 안쪽에만 나타나며 화면 배율에 맞춘다',()=>{
+ const cell={column:1,row:1};
+ for(const drop of [1,4]){
+  const surface={columns:3,rows:3,elevations:[[0,0,0],[0,drop,0],[0,0,0]]};
+  for(const border of buildElevationBorders(cell,surface,metrics)){
+   const layers=buildRimStrokes([border],cell,metrics);
+   const light=layers.at(-2),outline=layers.at(-1);
+   assert.equal(insetRim(outline.points,outline.insetPixels,1),outline.points);
+   for(const scale of [.5,1,2,4]){
+    const points=insetRim(light.points,light.insetPixels,scale);
+    const [a,b]=outline.points;
+    const dx=points[0].x-a.x,dy=points[0].y-a.y;
+    assert.ok((b.x-a.x)*dy-(b.y-a.y)*dx>0);
+    assert.ok(Math.abs(Math.hypot(dx,dy)-Math.min(scale,2)*(light.style.width+outline.style.width)/2)<1e-8);
    }
   }
  }
