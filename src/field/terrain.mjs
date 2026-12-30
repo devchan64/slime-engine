@@ -1,4 +1,4 @@
-import {enumerateBridgeCells} from '../surface/terrain-bridges.mjs';
+import {enumerateBridgeCells,findBridgeSurface} from '../surface/terrain-bridges.mjs';
 import {BRIDGE_FACE_KIND, buildBridgeCellGeometry} from './bridge-geometry.mjs';
 import {readRoadSurfaceVertexHeight, readGroundSurfaceHeight, FIELD_RENDER_METRICS, projectSurfaceCell, projectSurfaceVertex, rotateSurfacePosition, readSurfaceHeight, findSurfaceStair, buildSurfaceCliffs, buildSurfaceStairs} from '../surface/field-surface.mjs';
 import {TERRAIN_DEPTH, FIELD_SAFE_AURA_PROFILE, FIELD_CONNECTION_SHAPE} from '../core/render-constants.mjs';
@@ -46,6 +46,31 @@ export function buildFieldPanelVertices(currentPanelPoints){
  return {center:currentPanelCenter,vertices:FIELD_QUAD_TRIANGLES.flatMap(currentPointIndex=>[currentPanelPoints[currentPointIndex].x-currentPanelCenter.x,currentPanelCenter.y-currentPanelPoints[currentPointIndex].y])};
 }
 
+/** 절벽 아래 지면의 공유 정점에만 음영을 준다. 여러 벽이 만날 때 가장 높은 벽만 사용해 중복 암화를 피한다. */
+export function groundCornerLight(cell,surface,options){
+ const strength = surface.terrainRelief?.cliffShadow;
+ if (!Number.isFinite(strength) || strength <= 0 || (!surface.elevations && !surface.heightSource)) return;
+ const base = readGroundSurfaceHeight(cell,surface);
+ const lights = FIELD_CELL_CORNERS.map(([column,row])=>{
+  const offset = rotateSurfacePosition({column,row},-(options.rotation??0));
+  const dx = Math.sign(offset.column), dy = Math.sign(offset.row);
+  const rise = Math.max(
+   readGroundSurfaceHeight({column:cell.column+dx,row:cell.row},surface),
+   readGroundSurfaceHeight({column:cell.column,row:cell.row+dy},surface),
+   readGroundSurfaceHeight({column:cell.column+dx,row:cell.row+dy},surface)
+  ) - base;
+  return rise < 2 ? 1 : 1 - Math.min(1,strength) * Math.min(1,rise/4);
+ });
+ return lights.some(light=>light<1) ? lights : undefined;
+}
+
+function surfaceCorners(cell,surface,options,height){
+ return FIELD_CELL_CORNERS.map(([dx,dy])=>{
+  const level=surface.terrainRelief?.smoothSteps ? readRoadSurfaceVertexHeight(cell,dx,dy,surface) : height;
+  return projectSurfaceVertex({column:cell.column+dx,row:cell.row+dy,height:level*options.elevationHeight},options);
+ });
+}
+
 /** 높은 평면의 단차 모서리만 반환한다. 같은 높이의 평면 이음새는 제외하고 계단 접합부는 포함한다. 계단 자체는 각 디딤면에서 그린다. */
 export function buildFieldElevationEdges(cell,surface,options){
  return buildElevationBorders(cell,surface,options).map(border=>border.points);
@@ -54,13 +79,18 @@ export function buildFieldElevationEdges(cell,surface,options){
 export function buildElevationBorders(currentCellPosition,currentMapSurface,currentRenderOptions=FIELD_RENDER_METRICS){
  if(findSurfaceStair(currentCellPosition,currentMapSurface))return [];
  const currentCellHeight=readSurfaceHeight(currentCellPosition,currentMapSurface);
- const currentCornerPoints=FIELD_CELL_CORNERS.map(([currentColumnOffset,currentRowOffset])=>projectSurfaceVertex({column:currentCellPosition.column+currentColumnOffset,row:currentCellPosition.row+currentRowOffset,height:currentCellHeight*currentRenderOptions.elevationHeight},currentRenderOptions));
+ const currentCornerPoints=surfaceCorners(currentCellPosition,currentMapSurface,currentRenderOptions,currentCellHeight);
  return FIELD_BOUNDARY_NEIGHBORS.flatMap(currentNeighborOffset=>{
   const currentNeighborCell={column:currentCellPosition.column+currentNeighborOffset.column,row:currentCellPosition.row+currentNeighborOffset.row};
   if(currentNeighborCell.column<0||currentNeighborCell.row<0||currentNeighborCell.column>=currentMapSurface.columns||currentNeighborCell.row>=currentMapSurface.rows)return [];
   const drop=currentCellHeight-readSurfaceHeight(currentNeighborCell,currentMapSurface);
   const stair=findSurfaceStair(currentNeighborCell,currentMapSurface);
   if(drop<0||(drop===0&&!stair))return [];
+  if(drop===1 && currentMapSurface.terrainRelief?.smoothSteps && currentNeighborOffset.edge.every(index=>{
+   const [dx,dy]=FIELD_CELL_CORNERS[index];
+   return readRoadSurfaceVertexHeight(currentCellPosition,dx,dy,currentMapSurface)===
+    readRoadSurfaceVertexHeight(currentNeighborCell,dx-currentNeighborOffset.column,dy-currentNeighborOffset.row,currentMapSurface);
+  }))return [];
   const points=currentNeighborOffset.edge.map(index=>currentCornerPoints[index]);
   return [{points,drop:stair?0:drop,side:currentNeighborOffset.edge[0]}];
  });
@@ -76,7 +106,7 @@ export function buildFieldMaterialEdges(currentCellPosition,currentMapSurface,re
  if(findSurfaceStair(currentCellPosition,currentMapSurface))return [];
  const currentMaterialName=resolveGroundMaterial(currentCellPosition);
  const currentCellHeight=readSurfaceHeight(currentCellPosition,currentMapSurface);
- const currentCornerPoints=FIELD_CELL_CORNERS.map(([currentColumnOffset,currentRowOffset])=>projectSurfaceVertex({column:currentCellPosition.column+currentColumnOffset,row:currentCellPosition.row+currentRowOffset,height:currentCellHeight*currentRenderOptions.elevationHeight},currentRenderOptions));
+ const currentCornerPoints=surfaceCorners(currentCellPosition,currentMapSurface,currentRenderOptions,currentCellHeight);
  return FIELD_BOUNDARY_NEIGHBORS.filter(currentNeighborOffset=>currentNeighborOffset.column<0||currentNeighborOffset.row<0).flatMap(currentNeighborOffset=>{
   const currentNeighborCell={column:currentCellPosition.column+currentNeighborOffset.column,row:currentCellPosition.row+currentNeighborOffset.row};
   if(currentNeighborCell.column<0||currentNeighborCell.row<0||findSurfaceStair(currentNeighborCell,currentMapSurface)||readSurfaceHeight(currentNeighborCell,currentMapSurface)!==currentCellHeight)return [];
@@ -92,6 +122,13 @@ export function buildFieldRoadEdges(currentCellPosition,currentMapSurface,curren
  const currentCellCenter=projectSurfaceCell(currentCellPosition,currentMapSurface,currentRenderOptions);
  const currentInsetValue=currentFullTileRoad?0:FIELD_CONNECTION_SHAPE.inset,currentCornerRadius=currentFullTileRoad?0:FIELD_CONNECTION_SHAPE.radius;
  const currentCurveSteps=8;
+ // 도로 외곽도 바닥 메시의 두 삼각형 위에 놓아 경사에서 선이 뜨지 않게 한다.
+ const offsets = currentMapSurface.terrainRelief?.smoothSteps && !findBridgeSurface(currentCellPosition,currentMapSurface)
+  ? FIELD_CELL_CORNERS.map(([column,row])=>{
+    const delta=rotateSurfacePosition({column,row},-(currentRenderOptions.rotation??0));
+    return (readRoadSurfaceVertexHeight(currentCellPosition,delta.column,delta.row,currentMapSurface)
+     -readGroundSurfaceHeight(currentCellPosition,currentMapSurface))*currentRenderOptions.elevationHeight;
+   }) : undefined;
  const currentRoadSegments=[];
  for(let currentCornerIndex=0;currentCornerIndex<4;currentCornerIndex++){
   const currentFirstConnected=Boolean(currentConnectionMask&(1<<currentCornerIndex));
@@ -111,7 +148,10 @@ export function buildFieldRoadEdges(currentCellPosition,currentMapSurface,curren
   const currentProjectedPoints=currentCornerPoints.map(currentCornerPoint=>{
    let [currentTextureColumn,currentTextureRow]=currentCornerPoint;
    for(let currentRotationIndex=0;currentRotationIndex<currentCornerIndex;currentRotationIndex++)[currentTextureColumn,currentTextureRow]=[1-currentTextureRow,currentTextureColumn];
-   return {x:currentCellCenter.x+(currentTextureColumn-currentTextureRow)*currentRenderOptions.tileWidth/2,y:currentCellCenter.y+(currentTextureColumn+currentTextureRow-1)*currentRenderOptions.tileHeight/2};
+   const u=currentTextureColumn, v=currentTextureRow;
+   const lift=offsets ? offsets[0]*(1-Math.max(u,v))+offsets[2]*Math.min(u,v)
+    +offsets[1]*Math.max(0,u-v)+offsets[3]*Math.max(0,v-u) : 0;
+   return {x:currentCellCenter.x+(currentTextureColumn-currentTextureRow)*currentRenderOptions.tileWidth/2,y:currentCellCenter.y+(currentTextureColumn+currentTextureRow-1)*currentRenderOptions.tileHeight/2-lift};
   });
   for(let currentPointIndex=1;currentPointIndex<currentProjectedPoints.length;currentPointIndex++)currentRoadSegments.push([currentProjectedPoints[currentPointIndex-1],currentProjectedPoints[currentPointIndex]]);
  }

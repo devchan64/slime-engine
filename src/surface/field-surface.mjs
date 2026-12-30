@@ -32,6 +32,28 @@ export function findSurfaceStair(currentCellPosition,currentMapSurface){
 export function projectSurfaceCell(currentCellPosition,currentMapSurface,currentRenderOptions){
  return projectSurfaceVertex({...currentCellPosition,height:(readSurfaceHeight(currentCellPosition,currentMapSurface)-(findSurfaceStair(currentCellPosition,currentMapSurface)?0.5:0))*currentRenderOptions.elevationHeight},currentRenderOptions);
 }
+/** 한 꼭짓점에 닿는 실제 셀만 모은다. 네 면에서 같은 범위를 사용해 고도 세 종류가 만나는 곳도 갈라지지 않는다. */
+function sharedStepHeight(cell, dx, dy, surface, base) {
+ const firstColumn = cell.column + (dx < 0 ? -1 : 0);
+ const firstRow = cell.row + (dy < 0 ? -1 : 0);
+ let low = base, high = base, sum = 0, count = 0;
+ for (let row = firstRow; row <= firstRow + 1; row++) {
+  for (let column = firstColumn; column <= firstColumn + 1; column++) {
+   if (column < 0 || row < 0 || column >= surface.columns || row >= surface.rows) continue;
+   const material = surface.terrainCodes?.[surface.terrainRows?.[row]?.[column]];
+   if (surface.terrainRelief.levelMaterials.includes(material)) return base;
+   if (surface.bridges?.length && findBridgeSurface({column,row},surface)) return base;
+   const height = surface.elevations?.[row]?.[column] ?? 0;
+   low = Math.min(low,height);
+   high = Math.max(high,height);
+   if (high - low > 1) return base;
+   sum += height;
+   count++;
+  }
+ }
+ return count ? sum / count : base;
+}
+
 // 보정을 요청한 도로는 기존 정수 고도·통행을 유지하고 포장면만 연속 경사로 연결한다.
 export function readRoadSurfaceVertexHeight(currentCellPosition,currentColumnOffset,currentRowOffset,currentMapSurface){
  if(currentMapSurface.heightSource){
@@ -40,6 +62,11 @@ export function readRoadSurfaceVertexHeight(currentCellPosition,currentColumnOff
   return readRoadSurfaceVertexHeight(currentSourceCell,currentSourceVertex.column-currentSourceCell.column,currentSourceVertex.row-currentSourceCell.row,currentMapSurface.heightSource.surface);
  }
  const currentBaseHeight=readGroundSurfaceHeight(currentCellPosition,currentMapSurface);
+ if(currentMapSurface.terrainRelief?.smoothSteps){
+  const {column,row}=currentCellPosition;
+  if(!currentMapSurface.elevations || column<0 || row<0 || column>=currentMapSurface.columns || row>=currentMapSurface.rows)return currentBaseHeight;
+  return sharedStepHeight(currentCellPosition,currentColumnOffset,currentRowOffset,currentMapSurface,currentBaseHeight);
+ }
  const isPavedRoadCell=currentRoadCell=>currentMapSurface.terrainCodes?.[currentMapSurface.terrainRows?.[currentRoadCell.row]?.[currentRoadCell.column]]===PAVED_ROAD_CODE;
  if(!currentMapSurface.smoothPavedRoads||!isPavedRoadCell(currentCellPosition))return currentBaseHeight;
  const currentVertexHeights=[];

@@ -25,3 +25,48 @@ test('도로 보정과 교량 텍스처는 소비자가 지정한다',()=>{
   assert.deepEqual(resolveBridgeTextureKeys('stone',{stone:'deck',connection:'joint'}),['deck','joint']);
 });
 
+
+import {buildSurfaceCliffs,FIELD_RENDER_METRICS as metrics,readSurfaceHeight} from '@slime/engine/surface';
+import {buildElevationBorders,groundCornerLight,buildFieldCellGeometry} from '../src/field/terrain.mjs';
+import {rotatedSurface,toView} from '@slime/engine/camera/rotation';
+
+const relief={smoothSteps:true,cliffShadow:.32,levelMaterials:['water']};
+const slope={columns:2,rows:2,elevations:[[1,0],[1,0]],terrainRelief:relief};
+const origin={column:0,row:0};
+
+test('네 방향에서 한 단 경사의 양쪽 정점이 일치하고 가짜 측벽과 단차 선을 남기지 않는다',()=>{
+ for(let rotation=0;rotation<4;rotation++){
+  const view=rotatedSurface(slope,rotation);
+  const upper=toView(origin,slope,rotation);
+  assert.equal(readSurfaceHeight(upper,view),1);
+  assert.deepEqual(buildElevationBorders(upper,view),[]);
+  const ground=buildFieldCellGeometry(upper,view).find(face=>face.top);
+  assert.ok(ground.points.every(p=>Number.isFinite(p.y)));
+ }
+ assert.equal(readRoadSurfaceVertexHeight(origin,.5,.5,slope),.5);
+ assert.equal(readRoadSurfaceVertexHeight({column:1,row:0},-.5,.5,slope),.5);
+ assert.deepEqual(buildSurfaceCliffs(origin,slope,metrics),[]);
+ assert.equal(groundCornerLight({column:1,row:0},slope,metrics),undefined);
+});
+
+test('물가·교량·세 높이가 만나는 모서리는 보정에서 제외한다',()=>{
+ const water={...slope,terrainRows:['gw','gg'],terrainCodes:{w:'water'}};
+ const bridge={...slope,columns:3,bridges:[{start:origin,end:{column:2,row:0},elevation:1}]};
+ for(const surface of [water,bridge,{...slope,elevations:[[1,0],[2,0]]}]){
+  assert.equal(readRoadSurfaceVertexHeight(origin,.5,.5,surface),1);
+  assert.equal(readRoadSurfaceVertexHeight({column:1,row:0},-.5,.5,surface),0);
+ }
+});
+
+test('절벽 아래 음영은 높이에 비례하고 모서리에서 중첩되지 않으며 회전과 함께 이동한다',()=>{
+ const surface={...slope,elevations:[[4,2],[4,0]]};
+ const cell={column:1,row:1};
+ assert.deepEqual(groundCornerLight(cell,surface,metrics).map(x=>Math.round(x*100)),[68,84,100,68]);
+ for(let rotation=0;rotation<4;rotation++){
+  const view=rotatedSurface(surface,rotation);
+  assert.deepEqual(groundCornerLight(toView(cell,surface,rotation),view,metrics),
+   groundCornerLight(cell,surface,{...metrics,rotation}));
+ }
+ assert.equal(groundCornerLight(origin,surface,metrics),undefined);
+ assert.equal(groundCornerLight(cell,{...surface,terrainRelief:undefined},metrics),undefined);
+});

@@ -5,7 +5,7 @@ import {cacheStaticGraphicBounds} from './static-graphics.mjs';
 import {RENDER_DATA, TERRAIN_DEPTH, TERRAIN_MATERIAL_BOUNDARY_ENABLED, resolveMapRenderOptions, BILLBOARD_RENDER_SCALE, FIELD_ELEVATION_EDGE_STYLE, FIELD_GROUND_EDGE_STYLE, FIELD_MESH_BOUNDARY_STYLE, FIELD_SAFE_TOWER_PROFILE, FIELD_SAFE_AURA_PROFILE, resolveFieldActorContactShadow} from '../../core/render-constants.mjs';
 import {LEGACY_TOWER_TEXTURE} from './legacy-assets.mjs';
 import {readGroundSurfaceHeight, FIELD_RENDER_METRICS, rotateSurfacePosition, readSurfaceHeight, findSurfaceStair} from '../../surface/field-surface.mjs';
-import {FIELD_FACE_KIND, FIELD_QUAD_TRIANGLES, FIELD_CELL_CORNERS, FIELD_BOUNDARY_NEIGHBORS, resolveFieldSurfaceDepth, buildFieldCellGeometry, buildFieldPanelVertices, buildElevationBorders, buildFieldMaterialEdges, buildFieldRoadEdges, buildFieldCliffEdges, buildContinuousCliffLayers, resolveTerrainAmbientTint, resolveFieldAuraUvs} from '../terrain.mjs';
+import {groundCornerLight, FIELD_FACE_KIND, FIELD_QUAD_TRIANGLES, FIELD_CELL_CORNERS, FIELD_BOUNDARY_NEIGHBORS, resolveFieldSurfaceDepth, buildFieldCellGeometry, buildFieldPanelVertices, buildElevationBorders, buildFieldMaterialEdges, buildFieldRoadEdges, buildFieldCliffEdges, buildContinuousCliffLayers, resolveTerrainAmbientTint, resolveFieldAuraUvs} from '../terrain.mjs';
 import {resolveViewAnchorOffset, usesTileAnchor, FIELD_SCENERY_KIND, resolveBillboardGroundDepth, resolveShadowGroundOffset, resolveBillboardAnchorOffset, resolveBillboardDepthOffset, BILLBOARD_FRONT_DEPTH_OFFSET, BILLBOARD_ANCHORED_LAYER_OFFSET, resolveFieldSceneryPlacement} from '../placement.mjs';
 import {resolveMonsterFieldShadow, BILLBOARD_SHADOW_PROFILE, buildBillboardShadowPolygon, clipBillboardShadowPolygon, buildBillboardShadowLayers, buildBuildingShadowLayers} from '../shadows.mjs';
 import {FIELD_OCCLUSION_ALPHA, shouldFadeFieldOccluder, FIELD_OCCLUSION_SAMPLE_COUNT, FIELD_OCCLUSION_ALPHA_THRESHOLD, containsFieldOcclusionPoint} from '../occlusion.mjs';
@@ -104,9 +104,9 @@ function isLevelStep(points,height){
 }
 
 // 주변광 적용 후 측벽의 높이에 따라 정점의 밝기를 조절한다.
-function shadePanel(panel,top,base){
+function shadePanel(panel,top,base,corners){
  for(const [index,vertex] of panel.vertices.entries()){
-  const light=FIELD_QUAD_TRIANGLES[index]<2?top:base;
+  const light=corners?.[FIELD_QUAD_TRIANGLES[index]] ?? (FIELD_QUAD_TRIANGLES[index]<2?top:base);
   const channel=shift=>Math.round(((vertex.color>>shift)&255)*light);
   vertex.color=(channel(16)<<16)|(channel(8)<<8)|channel(0);
  }
@@ -118,6 +118,8 @@ export function drawFieldCellObjects(currentGameScene,currentCellPosition,curren
  const currentHasElevation=readSurfaceHeight(currentCellPosition,currentMapSurface)>0;
  const currentTreadCount=currentCellFaces.filter(currentFaceRecord=>currentFaceRecord.kind===FIELD_FACE_KIND.tread).length;
  const currentRenderObjects=[];
+ const groundLight=groundCornerLight(currentCellPosition,currentMapSurface,currentRenderOptions);
+ const shadedGround=[];
  const stepPanels=[];
  const cliffPanels=[];
  const ground=currentCellFaces.find(face=>face.kind===FIELD_FACE_KIND.ground);
@@ -167,6 +169,12 @@ export function drawFieldCellObjects(currentGameScene,currentCellPosition,curren
    const currentUvCorners=currentFaceRecord.kind===FIELD_FACE_KIND.tread?[0,0,1/currentTreadCount,0,1/currentTreadCount,1,0,1]:undefined;
    const drawPanel=(key,depth)=>{
     if(currentFaceRecord.kind===FIELD_FACE_KIND.ground){
+     // 캐시 이미지는 정점별 색을 가질 수 없으므로 그림자가 닿는 지면만 메시로 유지한다.
+     if(groundLight){
+      const panel=drawFieldTexturePanel(currentGameScene,currentFaceRecord.points,key,depth);
+      shadedGround.push(panel);
+      return panel;
+     }
      const image=cachedGroundTile(currentGameScene,currentFaceRecord.points,key,depth,currentRenderOptions,drawFieldTexturePanel);
      if(image)return image;
     }
@@ -209,6 +217,7 @@ export function drawFieldCellObjects(currentGameScene,currentCellPosition,curren
   }
  }
  for(const currentRenderObject of currentRenderObjects)applyTerrainAmbientTint(currentRenderObject,currentMapSurface);
+ for(const panel of shadedGround)shadePanel(panel,1,1,groundLight);
  for(const panel of stepPanels)shadePanel(panel,STEP_TOP_LIGHT,STEP_BASE_LIGHT);
  for(const [panel,top,base] of cliffPanels)shadePanel(panel,top,base);
  return currentRenderObjects;

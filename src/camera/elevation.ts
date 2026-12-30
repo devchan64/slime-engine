@@ -12,7 +12,7 @@ export type TerrainLink = { start: Position; end: Position; id?: string;
 /** 계단이 차지하는 셀과 낮은 쪽 이웃을 지정하는 지형 타일. */
 export type ElevationTile = {id:string;kind:'stairs';asset:'stone-step-tile';cell:Position;lower:Position};
 /** 카메라 투영에 필요한 맵 크기와 고도, 회전 전 원본 참조. */
-export type Surface = Pick<import('@slime/engine/surface').SurfaceRecord,'bridgeTextureKeys'|'smoothPavedRoads'|'terrainRows'|'terrainCodes'> & { ambientTint?:string; terrainEffects?:import('@slime/engine/field').TerrainEffectRecord[]; objects?:import('@slime/engine/field').FieldSceneryRecord[]; renderKind?:'field'|'town'|'battle'; bridges?:TerrainBridge[]; terrainMovementVersion?:1|2; columns: number; rows: number; safeTown?: boolean; elevations?: number[][];
+export type Surface = Pick<import('@slime/engine/surface').SurfaceRecord,'bridgeTextureKeys'|'smoothPavedRoads'|'terrainRelief'|'terrainRows'|'terrainCodes'> & { ambientTint?:string; terrainEffects?:import('@slime/engine/field').TerrainEffectRecord[]; objects?:import('@slime/engine/field').FieldSceneryRecord[]; renderKind?:'field'|'town'|'battle'; bridges?:TerrainBridge[]; terrainMovementVersion?:1|2; columns: number; rows: number; safeTown?: boolean; elevations?: number[][];
   heightSource?: { surface: Surface;
   /** 현재 셀을 고도 원본의 셀로 역변환한다. */
   position: (p: Position) => Position };
