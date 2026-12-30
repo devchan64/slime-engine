@@ -97,10 +97,11 @@ const STEP_TOP_LIGHT=.94;
 const STEP_BASE_LIGHT=.66;
 const CLIFF_BASE_LIGHT=.78;
 
-// 경사로의 삼각 측면과 계단은 원래 벽면을 유지한다. 투영 변형 전 양 끝 높이를 비교한다.
-function isLevelStep(points,height){
- return Math.abs(points[3].y-points[0].y-height)<1e-6 &&
-        Math.abs(points[2].y-points[1].y-height)<1e-6;
+// 한 끝이 지면에 닿는 경사 끝도 얇은 턱이다. 절벽 재질을 삼각형 안에 압축하지 않는다.
+function usesStepMaterial(points,height){
+ const left=points[3].y-points[0].y;
+ const right=points[2].y-points[1].y;
+ return Math.abs(Math.max(left,right)-height)<1e-6;
 }
 
 // 주변광 적용 후 측벽의 높이에 따라 정점의 밝기를 조절한다.
@@ -144,7 +145,7 @@ export function drawFieldCellObjects(currentGameScene,currentCellPosition,curren
   const currentTextureKey=currentTextureKeys[currentFaceRecord.kind];
   if(!currentGameScene.textures.exists(currentTextureKey))throw Error('필드 텍스처 누락: '+currentTextureKey);
   if(currentFaceRecord.kind===FIELD_FACE_KIND.cliff){
-   if(ground&&isLevelStep(face.points,currentRenderOptions.elevationHeight)){
+   if(ground&&usesStepMaterial(face.points,currentRenderOptions.elevationHeight)){
     const material=currentTextureKeys.underlay??currentTextureKeys.ground;
     const panel=drawFieldTexturePanel(currentGameScene,currentFaceRecord.points,material,currentFaceDepth,STEP_UVS);
     markFieldOcclusionObject(panel,currentFaceRecord.points);

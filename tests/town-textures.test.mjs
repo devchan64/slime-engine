@@ -194,7 +194,7 @@ for (const renderKind of ['field','battle']) {
   });
 }
 
-test('한 단 측면은 지면과 주변광을 공유하고 두 단 절벽과 가림 영역을 유지한다',()=>{
+function reliefScene(){
  const {scene}=fixture();
  scene.scale={displayScale:{x:1}};
  scene.cameras={main:{zoom:1}};
@@ -207,6 +207,11 @@ test('한 단 측면은 지면과 주변광을 공유하고 두 단 절벽과 �
   data:new Map(),setData(k,v){this.data.set(k,v);},getData(k){return this.data.get(k);},
   setDepth(){},setOrtho(){}
  });
+ return scene;
+}
+
+test('한 단 측면은 지면과 주변광을 공유하고 두 단 절벽과 가림 영역을 유지한다',()=>{
+ const scene=reliefScene();
  const surface={columns:3,rows:3,elevations:[[2,2,2],[2,2,1],[2,0,2]],ambientTint:'#80c0ff'};
  const metrics={tileWidth:80,tileHeight:40,elevationHeight:10,baseThickness:8,groundDepth:5};
  const panels=drawFieldCellObjects(scene,{column:1,row:1},surface,metrics,{ground:'grass',cliff:'rock'},5)
@@ -220,4 +225,20 @@ test('한 단 측면은 지면과 주변광을 공유하고 두 단 절벽과 �
  assert.equal(ground.vertices[0].color,0x80c0ff);
  assert.equal(step.getData('fieldOcclusionBaseAlpha'),1);
  assert.equal(step.getData('fieldOcclusionCellSources').length,3);
+});
+
+test('경사 끝 삼각면은 지면 재질로 이어지고 아래쪽 그늘은 바닥과 덧씌운 재질 양쪽에 적용된다',()=>{
+ const scene=reliefScene();
+ const surface={columns:3,rows:3,elevations:[[2,2,2],[2,2,1],[2,0,2]],
+  terrainRelief:{smoothSteps:true,cliffShadow:.32,levelMaterials:[]}};
+ const metrics={tileWidth:80,tileHeight:40,elevationHeight:10,baseThickness:0,groundDepth:5};
+ const textures={ground:'grass',cliff:'rock',underlay:'soil'};
+ const meshes=(column,row)=>drawFieldCellObjects(scene,{column,row},surface,metrics,textures,5)
+  .filter(p=>p.type==='Mesh');
+ const upper=meshes(1,1);
+ assert.deepEqual(upper.map(panel=>panel.key),['soil','rock','soil','grass']);
+ assert.equal(upper[0].vertices[2].color,0xa8a8a8);
+ const lower=meshes(1,2);
+ assert.deepEqual(lower.map(panel=>panel.key),['soil','grass']);
+ for(const panel of lower)assert.ok(panel.vertices.every(vertex=>vertex.color===0xd6d6d6));
 });
