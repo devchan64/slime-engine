@@ -67,7 +67,7 @@ function sharedStepHeight(cell, dx, dy, surface, base) {
  }
  if (!count) return base;
  // 같은 꼭짓점에서는 같은 평균을 사용해 꺾이는 두 변의 단 높이를 일치시킨다.
- const ratio = surface.terrainRelief.stepRiseRatio;
+ const {stepRiseRatio: ratio = DEFAULT_TERRAIN_RELIEF.stepRiseRatio} = surface.terrainRelief;
  const rise = Number.isFinite(ratio) ? Math.max(0, Math.min(1, ratio)) : 0;
  const mean = sum / count;
  return mean + (base - mean) * rise;

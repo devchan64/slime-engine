@@ -30,7 +30,7 @@ import {DEFAULT_TERRAIN_RELIEF,buildSurfaceCliffs,FIELD_RENDER_METRICS as metric
 import {buildElevationBorders,groundCornerLight,buildFieldCellGeometry} from '../src/field/terrain.mjs';
 import {rotatedSurface,toView} from '@slime/engine/camera/rotation';
 
-const relief={smoothSteps:true,cliffShadow:.32,levelMaterials:['water']};
+const relief={smoothSteps:true,stepRiseRatio:0,cliffShadow:.32,levelMaterials:['water']};
 const slope={columns:2,rows:2,elevations:[[1,0],[1,0]],terrainRelief:relief};
 const origin={column:0,row:0};
 
@@ -81,6 +81,15 @@ test('꺾이는 한 단의 양쪽 측면은 높이가 같고 같은 층은 틈 �
   surface.terrainRelief.stepRiseRatio=ratio;
   assert.equal(corner(0,0)-corner(0,1),expected);
  }
+});
+
+test('단차 비율이 생략된 지면도 공용 기본값을 따르고 명시한 0은 연속 경사를 유지한다',()=>{
+ const terrainRelief={smoothSteps:true,cliffShadow:.32,levelMaterials:[]};
+ const surface={...slope,terrainRelief};
+ const rise=map=>readRoadSurfaceVertexHeight(origin,.5,.5,map)
+  -readRoadSurfaceVertexHeight({column:1,row:0},-.5,.5,map);
+ assert.equal(rise(surface),DEFAULT_TERRAIN_RELIEF.stepRiseRatio);
+ assert.equal(rise(slope),0);
 });
 
 test('공용 단차는 네 칸의 모든 한 단 배치에서 회전해도 같은 모서리 높이를 유지한다',()=>{
