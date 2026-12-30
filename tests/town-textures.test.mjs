@@ -203,7 +203,7 @@ function reliefScene(){
   setDepth(){return this;},clear(){},lineStyle(){},lineBetween(){}
  });
  scene.add.mesh=(x,y,key,frame,points)=>({
-  type:'Mesh',key,points,vertices:Array.from({length:6},()=>({color:0xffffff})),
+  type:'Mesh',key,points,vertices:Array.from({length:points.length/2},()=>({color:0xffffff})),
   data:new Map(),setData(k,v){this.data.set(k,v);},getData(k){return this.data.get(k);},
   setDepth(){},setOrtho(){}
  });
@@ -241,4 +241,23 @@ test('경사 끝 삼각면은 지면 재질로 이어지고 아래쪽 그늘은 
  const lower=meshes(1,2);
  assert.deepEqual(lower.map(panel=>panel.key),['soil','grass']);
  for(const panel of lower)assert.ok(panel.vertices.every(vertex=>vertex.color===0xd6d6d6));
+});
+
+test('곡선 모서리에서 한 단은 지면 재질로 잇고 높은 벽은 덮임이 사라진다',()=>{
+ const scene=reliefScene();
+ const surface={columns:3,rows:3,terrainRows:['ggg','ggg','ggg'],terrainCodes:{g:'grass'},
+  terrainRelief:{smoothSteps:true,stepRiseRatio:.375,levelMaterials:[],cornerRadius:.115,
+   edgeMaterials:{grass:{cover:.6,shade:.25}}}};
+ const metrics={tileWidth:80,tileHeight:40,elevationHeight:10,baseThickness:0,groundDepth:5};
+ const draw=height=>drawFieldCellObjects(scene,{column:1,row:1},
+  {...surface,elevations:[[0,0,0],[0,height,0],[0,0,0]]},metrics,{ground:'grass',cliff:'rock'},5)
+  .filter(panel=>panel.type==='Mesh');
+ const steps=draw(1);
+ assert.deepEqual(steps.map(panel=>panel.key),['grass','grass','grass']);
+ assert.equal(steps[0].vertices[2].color,0xbfbfbf);
+ assert.ok(steps.every(panel=>panel.vertices.length>6&&panel.points.every(Number.isFinite)));
+ const cliffs=draw(3);
+ assert.deepEqual(cliffs.map(panel=>panel.key),['rock','grass','rock','grass','grass']);
+ assert.equal(cliffs[1].vertices[0].alpha,.86);
+ assert.equal(cliffs[1].vertices[2].alpha,0);
 });

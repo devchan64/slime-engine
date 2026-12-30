@@ -1,4 +1,4 @@
-import {buildRimStrokes,cliffProjection} from '../cliff-rim.mjs';
+import {buildRimStrokes,cliffProjection,contour,curvedPanel,edgeMaterial} from '../cliff-rim.mjs';
 import {drawFieldContactGradient} from '../../core/contact-shadow.mjs';
 import {cachedGroundTile, cacheShadowTiles} from './static-textures.mjs';
 import {cacheStaticGraphicBounds} from './static-graphics.mjs';
@@ -43,11 +43,14 @@ export function drawFieldMeshBoundary(currentGameScene,currentPanelPoints,curren
  return currentMeshGraphic;
 }
 
-export function drawFieldTexturePanel(currentGameScene,currentPanelPoints,currentTextureKey,currentRenderDepth,currentUvCorners=[0,0,1,0,1,1,0,1]){
+const panelWeights=new WeakMap();
+export function drawFieldTexturePanel(currentGameScene,currentPanelPoints,currentTextureKey,currentRenderDepth,currentUvCorners=[0,0,1,0,1,1,0,1],shifts,wall=false){
  if(!currentGameScene.textures.exists(currentTextureKey))throw Error('필드 텍스처 누락: '+currentTextureKey);
  const currentPanelGeometry=buildFieldPanelVertices(currentPanelPoints);
  const currentPanelUvs=FIELD_QUAD_TRIANGLES.flatMap(currentPointIndex=>currentUvCorners.slice(currentPointIndex*2,currentPointIndex*2+2));
- const currentPanelMesh=currentGameScene.add.mesh(currentPanelGeometry.center.x,currentPanelGeometry.center.y,currentTextureKey,undefined,currentPanelGeometry.vertices,currentPanelUvs);
+ const curve=shifts?.some(Boolean)&&curvedPanel(currentPanelPoints,shifts,wall,currentUvCorners,currentPanelGeometry.center);
+ const currentPanelMesh=currentGameScene.add.mesh(currentPanelGeometry.center.x,currentPanelGeometry.center.y,currentTextureKey,undefined,curve?curve.vertices:currentPanelGeometry.vertices,curve?curve.uvs:currentPanelUvs);
+ if(curve)panelWeights.set(currentPanelMesh,curve.weights);
  currentPanelMesh.hideCCW=false;
  currentPanelMesh.ignoreDirtyCache=true;
  currentPanelMesh.setOrtho(currentPanelMesh.width,currentPanelMesh.height);
@@ -101,13 +104,14 @@ const CLIFF_BASE_LIGHT=.78;
 function usesStepMaterial(points,height){
  const left=points[3].y-points[0].y;
  const right=points[2].y-points[1].y;
- return Math.abs(Math.max(left,right)-height)<1e-6;
+ return Math.max(left,right)<=height+1e-6;
 }
 
 // 주변광 적용 후 측벽의 높이에 따라 정점의 밝기를 조절한다.
-function shadePanel(panel,top,base,corners){
+function shadePanel(panel,top,base,corners=[top,top,base,base]){
+ const weights=panelWeights.get(panel);
  for(const [index,vertex] of panel.vertices.entries()){
-  const light=corners?.[FIELD_QUAD_TRIANGLES[index]] ?? (FIELD_QUAD_TRIANGLES[index]<2?top:base);
+  const light=weights?weights[index](corners):corners[FIELD_QUAD_TRIANGLES[index]];
   const channel=shift=>Math.round(((vertex.color>>shift)&255)*light);
   vertex.color=(channel(16)<<16)|(channel(8)<<8)|channel(0);
  }
@@ -125,8 +129,10 @@ export function drawFieldCellObjects(currentGameScene,currentCellPosition,curren
  const cliffPanels=[];
  const ground=currentCellFaces.find(face=>face.kind===FIELD_FACE_KIND.ground);
  const projection=ground&&cliffProjection(currentCellPosition,currentMapSurface,currentRenderOptions,ground.points);
- const projectEdges=edges=>projection?edges.map(edge=>edge.map(projection.edge)):edges;
+ const style=ground&&edgeMaterial(currentCellPosition,currentMapSurface);
+ const projectEdges=edges=>projection?edges.map(edge=>contour(edge.map(projection.edge),edge.map(projection.edgeShift))):edges;
  for(const [currentFaceIndex,face] of currentCellFaces.entries()){
+  const wallShifts=projection?.shifts&&face.kind===FIELD_FACE_KIND.cliff?face.points.map(projection.wallShift):undefined;
   let currentFaceRecord=face;
   if(projection&&face.kind===FIELD_FACE_KIND.cliff)currentFaceRecord={...face,points:face.points.map(projection.wall)};
   if(projection&&face===ground)currentFaceRecord={...face,points:face.points.map(projection.move)};
@@ -147,7 +153,7 @@ export function drawFieldCellObjects(currentGameScene,currentCellPosition,curren
   if(currentFaceRecord.kind===FIELD_FACE_KIND.cliff){
    if(ground&&usesStepMaterial(face.points,currentRenderOptions.elevationHeight)){
     const material=currentTextureKeys.underlay??currentTextureKeys.ground;
-    const panel=drawFieldTexturePanel(currentGameScene,currentFaceRecord.points,material,currentFaceDepth,STEP_UVS);
+    const panel=drawFieldTexturePanel(currentGameScene,currentFaceRecord.points,material,currentFaceDepth,STEP_UVS,wallShifts,true);
     markFieldOcclusionObject(panel,currentFaceRecord.points);
     stepPanels.push(panel);
     currentRenderObjects.push(panel);
@@ -155,7 +161,7 @@ export function drawFieldCellObjects(currentGameScene,currentCellPosition,curren
     const currentSourceImage=currentGameScene.textures.get(currentTextureKey).getSourceImage();
     const currentWallLayers=buildContinuousCliffLayers(currentFaceRecord.points,currentSourceImage,currentCellPosition,currentRenderOptions);
     for(const currentWallLayer of currentWallLayers){
-     const currentWallPanel=drawFieldTexturePanel(currentGameScene,currentWallLayer.points,currentTextureKey,currentFaceDepth,currentWallLayer.uvCorners);
+     const currentWallPanel=drawFieldTexturePanel(currentGameScene,currentWallLayer.points,currentTextureKey,currentFaceDepth,currentWallLayer.uvCorners,wallShifts,true);
      markFieldOcclusionObject(currentWallPanel,currentWallLayer.points);
      const top=currentFaceRecord.points[0].y;
      const height=currentFaceRecord.points[3].y-top;
@@ -165,15 +171,29 @@ export function drawFieldCellObjects(currentGameScene,currentCellPosition,curren
      }
      currentRenderObjects.push(currentWallPanel);
     }
+    // 윗면의 재질을 짧게 내려 측벽으로 사라지게 한다. 양 끝의 실제 높이를 넘지 않는다.
+    if(style?.cover){
+     const [a,b,c,d]=currentFaceRecord.points;
+     const limit=style.cover*currentRenderOptions.elevationHeight;
+     const lower=(top,bottom)=>({...top,y:Math.min(bottom.y,top.y+limit)});
+     const strip=[a,b,lower(b,c),lower(a,d)];
+     const key=currentTextureKeys.underlay??currentTextureKeys.ground;
+     const cap=drawFieldTexturePanel(currentGameScene,strip,key,currentFaceDepth+.001,STEP_UVS,wallShifts,true);
+     const weights=panelWeights.get(cap);
+     const opacity=[.86,.86,0,0];
+     for(const [i,vertex] of cap.vertices.entries())vertex.alpha=weights?weights[i](opacity):opacity[FIELD_QUAD_TRIANGLES[i]];
+     markFieldOcclusionObject(cap,strip);
+     currentRenderObjects.push(cap);
+    }
    }
   }else{
    const currentUvCorners=currentFaceRecord.kind===FIELD_FACE_KIND.tread?[0,0,1/currentTreadCount,0,1/currentTreadCount,1,0,1]:undefined;
    const drawPanel=(key,depth)=>{
     if(currentFaceRecord.kind===FIELD_FACE_KIND.ground){
      // 캐시 이미지는 정점별 색을 가질 수 없으므로 그림자가 닿는 지면만 메시로 유지한다.
-     if(groundLight){
-      const panel=drawFieldTexturePanel(currentGameScene,currentFaceRecord.points,key,depth);
-      shadedGround.push(panel);
+     if(groundLight||projection?.shifts){
+      const panel=drawFieldTexturePanel(currentGameScene,currentFaceRecord.points,key,depth,undefined,projection?.shifts);
+      if(groundLight)shadedGround.push(panel);
       return panel;
      }
      const image=cachedGroundTile(currentGameScene,currentFaceRecord.points,key,depth,currentRenderOptions,drawFieldTexturePanel);
@@ -190,10 +210,12 @@ export function drawFieldCellObjects(currentGameScene,currentCellPosition,curren
    if(currentHasElevation)markFieldOcclusionObject(currentTerrainPanel,currentFaceRecord.points);
    currentRenderObjects.push(currentTerrainPanel);
   }
-  if(currentFaceRecord.kind===FIELD_FACE_KIND.tread||currentFaceRecord.kind===FIELD_FACE_KIND.cliff){
+  if(!style&&(currentFaceRecord.kind===FIELD_FACE_KIND.tread||currentFaceRecord.kind===FIELD_FACE_KIND.cliff)){
    // 측벽과 디딤면의 경계는 각 면의 깊이를 따라 앞쪽 지형에 가려진다.
    const currentFaceSegments=currentFaceRecord.kind===FIELD_FACE_KIND.cliff?buildFieldCliffEdges(currentCellPosition,currentMapSurface,face.points,currentRenderOptions):currentFaceRecord.points.map((currentStartPoint,currentPointIndex)=>[currentStartPoint,currentFaceRecord.points[(currentPointIndex+1)%currentFaceRecord.points.length]]);
-   currentRenderObjects.push(drawFieldElevationOutline(currentGameScene,projection?currentFaceSegments.map(segment=>segment.map(projection.wall)):currentFaceSegments,currentFaceDepth+.002));
+   // 재질을 입힌 턱은 음영으로 구분한다. 기존 직선 외곽선을 덧그리지 않는다.
+   const segments=projection?currentFaceSegments.map(segment=>contour(segment.map(projection.wall),segment.map(projection.wallShift))):currentFaceSegments;
+   currentRenderObjects.push(drawFieldElevationOutline(currentGameScene,segments,currentFaceDepth+.002));
   }
   if(currentShowMesh)currentRenderObjects.push(drawFieldMeshBoundary(currentGameScene,currentFaceRecord.points,currentFaceDepth+.002));
  }
@@ -206,8 +228,11 @@ export function drawFieldCellObjects(currentGameScene,currentCellPosition,curren
   if(currentMaterialEdges.length)currentRenderObjects.push(drawFieldElevationOutline(currentGameScene,projectEdges(currentMaterialEdges),currentGroundDepth+.99,FIELD_GROUND_EDGE_STYLE));
  }
  const currentElevationEdges=buildElevationBorders(currentCellPosition,currentMapSurface,currentRenderOptions);
- if(projection)for(const border of currentElevationEdges)border.points=border.points.map(projection.edge);
- if(currentElevationEdges.length)currentRenderObjects.push(drawContourStrokes(currentGameScene,buildRimStrokes(currentElevationEdges,currentCellPosition,currentRenderOptions),currentGroundDepth+0.99));
+ if(projection)for(const border of currentElevationEdges){
+  border.shifts=border.points.map(projection.edgeShift);
+  border.points=border.points.map(projection.edge);
+ }
+ if(currentElevationEdges.length)currentRenderObjects.push(drawContourStrokes(currentGameScene,buildRimStrokes(currentElevationEdges,currentCellPosition,currentRenderOptions,style),currentGroundDepth+0.99));
  if(currentHasElevation){
   const currentOcclusionSources=currentRenderObjects.filter(currentRenderObject=>currentRenderObject.getData?.(OCCLUSION_BASE_ALPHA)!==undefined);
   for(const currentSourceObject of currentOcclusionSources)currentSourceObject.setData(OCCLUSION_CELL_SOURCES,currentOcclusionSources);
@@ -219,7 +244,7 @@ export function drawFieldCellObjects(currentGameScene,currentCellPosition,curren
  }
  for(const currentRenderObject of currentRenderObjects)applyTerrainAmbientTint(currentRenderObject,currentMapSurface);
  for(const panel of shadedGround)shadePanel(panel,1,1,groundLight);
- for(const panel of stepPanels)shadePanel(panel,STEP_TOP_LIGHT,STEP_BASE_LIGHT);
+ for(const panel of stepPanels)shadePanel(panel,STEP_TOP_LIGHT,style?1-style.shade:STEP_BASE_LIGHT);
  for(const [panel,top,base] of cliffPanels)shadePanel(panel,top,base);
  return currentRenderObjects;
 }

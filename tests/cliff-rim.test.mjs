@@ -100,3 +100,38 @@ test('회전 후 인접한 세 벽이 한 장을 나눠 쓰고 모서리 이동�
   }
  }
 });
+
+import {contour,edgeMaterial} from '../src/field/cliff-rim.mjs';
+
+test('곡선 지면과 측벽은 네 시점에서 이웃의 역방향 경계와 맞물린다',()=>{
+ const cell={column:1,row:1};
+ const surface={columns:3,rows:3,elevations:[[0,0,0],[0,3,0],[0,0,0]],terrainRelief:{cornerRadius:.115}};
+ for(let rotation=0;rotation<4;rotation++){
+  const options={...metrics,rotation};
+  const faces=buildFieldCellGeometry(cell,surface,options);
+  const ground=faces.at(-1).points;
+  const projection=cliffProjection(cell,surface,options,ground);
+  for(const {points} of faces.slice(0,-1)){
+   const edge=points.slice(0,2);
+   const wall=contour(edge.map(projection.wall),edge.map(projection.wallShift));
+   const top=contour(edge.map(projection.edge),edge.map(projection.edgeShift));
+   assert.deepEqual(wall,top);
+   assert.ok(top.length>2);
+   const below=points.slice(2).reverse();
+   const base=contour(below.map(projection.wall),below.map(projection.wallShift));
+   for(let i=0;i<top.length;i++){
+    assert.equal(top[i].x,base[i].x);
+    assert.ok(Math.abs(top[i].y+3*metrics.elevationHeight-base[i].y)<1e-6);
+   }
+  }
+ }
+});
+
+test('회전 원본에서 경계 재질을 찾고 물은 덮지 않는다',()=>{
+ const grass={cover:.6,shade:.24};
+ const surface={terrainRows:['gw'],terrainCodes:{g:'grass',w:'water'},
+  terrainRelief:{levelMaterials:['water'],edgeMaterials:{grass},defaultEdge:{cover:.3,shade:.3}}};
+ const view={heightSource:{surface,position:({row})=>({row:0,column:row})}};
+ assert.equal(edgeMaterial({row:0},view),grass);
+ assert.equal(edgeMaterial({row:1},view),undefined);
+});
