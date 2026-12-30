@@ -209,10 +209,17 @@ export function buildFieldCliffTextureLayers(currentFacePoints,currentSourceWidt
  const [currentFirstPoint,currentSecondPoint,currentBottomPoint]=currentFacePoints;
  const currentLeftHeight=currentFacePoints[3].y-currentFacePoints[0].y;
  const currentRightHeight=currentFacePoints[2].y-currentFacePoints[1].y;
- if(Math.abs(currentLeftHeight-currentRightHeight)>.000001)return [{points:currentFacePoints,uvCorners:[0,0,1,0,1,1,0,1]}];
  const currentWallWidth=textureWidth??Math.abs(currentSecondPoint.x-currentFirstPoint.x);
  const currentWallHeight=currentBottomPoint.y-currentSecondPoint.y;
  const currentRepeatHeight=currentWallWidth*currentSourceHeight/currentSourceWidth;
+ // 기울어진 측벽은 양 끝의 실제 높이만큼 같은 배율로 샘플링한다.
+ // 한 장보다 높은 경우에도 양 끝을 같은 비율로 축소해 UV 범위를 지킨다.
+ if(Math.abs(currentLeftHeight-currentRightHeight)>.000001){
+  const span=Math.max(currentRepeatHeight,currentLeftHeight,currentRightHeight);
+  if(!Number.isFinite(span)||span<=0)throw Error('측벽 텍스처 크기 또는 면 높이가 올바르지 않습니다.');
+  const bottomV=height=>Math.max(0,height)/span;
+  return [{points:currentFacePoints,uvCorners:[0,0,1,0,1,bottomV(currentRightHeight),0,bottomV(currentLeftHeight)]}];
+ }
  if(!Number.isFinite(currentRepeatHeight)||currentRepeatHeight<=0||!Number.isFinite(currentWallHeight)||currentWallHeight<=0)throw Error('측벽 텍스처 크기 또는 면 높이가 올바르지 않습니다.');
  const currentWallLayers=[];
  for(let currentLayerOffset=0;currentLayerOffset<currentWallHeight;currentLayerOffset+=currentRepeatHeight){

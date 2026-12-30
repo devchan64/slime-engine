@@ -147,3 +147,16 @@ test('공용 지형 설정은 기존 단차와 재질별 경계 강도를 유지
  assert.ok(TERRAIN_EDGE_PROFILES.stone.cover < defaults.defaultEdge.cover);
  for(const value of [defaults,TERRAIN_EDGE_PROFILES,...Object.values(TERRAIN_EDGE_PROFILES)])assert.ok(Object.isFrozen(value));
 });
+
+test('경사 측벽은 인접한 수직벽의 세로 무늬 배율을 유지하고 삼각형 끝에서 닫힌다',()=>{
+ const layer=(left,right)=>{
+  const points=[{x:0,y:0},{x:40,y:20},{x:40,y:20+right},{x:0,y:left}];
+  return buildContinuousCliffLayers(points,{width:128,height:128},{column:0,row:0},{tileWidth:80})[0];
+ };
+ const slope=layer(18,21);
+ assert.equal(slope.uvCorners[7],layer(18,18).uvCorners[7]);
+ assert.equal(slope.uvCorners[5],layer(21,21).uvCorners[5]);
+ assert.equal(layer(18,0).uvCorners[5],0);
+ assert.equal(layer(0,18).uvCorners[7],0);
+ assert.deepEqual(layer(150,75).uvCorners,[0,0,1/3,0,1/3,.5,0,1]);
+});
