@@ -6,6 +6,20 @@ import {FIELD_RENDER_METRICS} from '../core/render-constants.mjs';
 export {FIELD_RENDER_METRICS} from '../core/render-constants.mjs';
 export {findBridgeSurface,canTraverseBridgeEdge,validateBridgeSurfaces} from './terrain-bridges.mjs';
 import {findBridgeSurface} from './terrain-bridges.mjs';
+const grassEdge=Object.freeze({cover:.62,shade:.24});
+const earthEdge=Object.freeze({cover:.42,shade:.30});
+const stoneEdge=Object.freeze({cover:.18,shade:.34});
+// 야외·마을·전투 및 검수 화면이 같은 지면 설정을 사용한다.
+export const DEFAULT_TERRAIN_RELIEF = Object.freeze({
+  smoothSteps: true,
+  stepRiseRatio: .375,
+  cornerRadius: .115,
+  defaultEdge: earthEdge,
+  cliffShadow: .32,
+});
+export const TERRAIN_EDGE_PROFILES = Object.freeze({
+  grass:grassEdge, earth:earthEdge, stone:stoneEdge,
+});
 const PAVED_ROAD_CODE = 'paving';
 export function readSurfaceHeight(currentCellPosition,currentMapSurface){
  if(currentMapSurface.heightSource)return readSurfaceHeight(currentMapSurface.heightSource.position(currentCellPosition),currentMapSurface.heightSource.surface);

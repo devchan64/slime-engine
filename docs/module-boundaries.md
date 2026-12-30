@@ -29,3 +29,5 @@ Core의 drawContactGradient는 지면 중심 좌표와 투영된 폭·높이(px)
 
 `terrainRelief.cornerRadius`는 고립된 모서리를 타일 폭·높이의 0~0.125 비율로 당긴다. 생략하면 기존 직선 투영을 사용한다. 지면과 측벽은 동일한 곡선을 사용한다. 교량과 세 고도가 만나는 점은 고정한다.
 `edgeMaterials`는 원본 지형 코드에 대응하는 재질 이름별 설정이다. 등록되지 않은 재질은 `defaultEdge`를 따른다. `cover`는 높은 측벽에 지면을 덮는 길이(한 단 높이 대비 0~1), `shade`는 낮은 턱 아래의 감광 비율(0~1)이다. 재질 정보가 없거나 범위를 벗어나면 기본 음영을 유지한다. 수면 등 `levelMaterials`와 교량은 덮지 않는다.
+
+`@slime/engine/surface`의 `DEFAULT_TERRAIN_RELIEF`를 펼치고 수평 재질 ID 배열 `levelMaterials`와 재질 ID별 `edgeMaterials`를 연결한다. 경계는 `TERRAIN_EDGE_PROFILES`의 grass, earth, stone 중 선택하며 미등록 재질에는 earth를 쓴다. 공용 설정은 단차 유지율 0.375, 셀 기준 코너 반경 0.115, 절벽 그림자 강도 0.32를 사용한다. 기존에 terrainRelief를 생략한 외부 호출은 종전 동작을 유지한다.

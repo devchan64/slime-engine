@@ -50,3 +50,10 @@ export function readGroundSurfaceHeight(currentCellPosition:SurfacePosition,curr
 
 /** 도로 평탄화를 켠 포장 셀은 꼭짓점 주변 높이를 평균하고 그 외에는 기본 고도를 사용한다. */
 export function readRoadSurfaceVertexHeight(currentCellPosition:SurfacePosition,currentColumnOffset:number,currentRowOffset:number,currentMapSurface:SurfaceRecord):number;
+
+type TerrainEdgeProfile = Readonly<{cover:number;shade:number}>;
+export const TERRAIN_EDGE_PROFILES: Readonly<Record<'grass'|'earth'|'stone',TerrainEdgeProfile>>;
+export const DEFAULT_TERRAIN_RELIEF: Readonly<{
+  smoothSteps:boolean; stepRiseRatio:number; cornerRadius:number;
+  defaultEdge:TerrainEdgeProfile; cliffShadow:number;
+}>;

@@ -135,3 +135,15 @@ test('회전 원본에서 경계 재질을 찾고 물은 덮지 않는다',()=>{
  assert.equal(edgeMaterial({row:0},view),grass);
  assert.equal(edgeMaterial({row:1},view),undefined);
 });
+
+import {DEFAULT_TERRAIN_RELIEF, TERRAIN_EDGE_PROFILES} from '../src/surface/field-surface.mjs';
+
+test('공용 지형 설정은 기존 단차와 재질별 경계 강도를 유지한다',()=>{
+ const defaults=DEFAULT_TERRAIN_RELIEF;
+ assert.deepEqual(defaults,{smoothSteps:true,stepRiseRatio:.375,cornerRadius:.115,
+  defaultEdge:{cover:.42,shade:.30},cliffShadow:.32});
+ assert.equal(defaults.defaultEdge,TERRAIN_EDGE_PROFILES.earth);
+ assert.ok(TERRAIN_EDGE_PROFILES.grass.cover > defaults.defaultEdge.cover);
+ assert.ok(TERRAIN_EDGE_PROFILES.stone.cover < defaults.defaultEdge.cover);
+ for(const value of [defaults,TERRAIN_EDGE_PROFILES,...Object.values(TERRAIN_EDGE_PROFILES)])assert.ok(Object.isFrozen(value));
+});
