@@ -26,7 +26,7 @@ test('도로 보정과 교량 텍스처는 소비자가 지정한다',()=>{
 });
 
 
-import {buildSurfaceCliffs,FIELD_RENDER_METRICS as metrics,readSurfaceHeight} from '@slime/engine/surface';
+import {DEFAULT_TERRAIN_RELIEF,buildSurfaceCliffs,FIELD_RENDER_METRICS as metrics,readSurfaceHeight} from '@slime/engine/surface';
 import {buildElevationBorders,groundCornerLight,buildFieldCellGeometry} from '../src/field/terrain.mjs';
 import {rotatedSurface,toView} from '@slime/engine/camera/rotation';
 
@@ -80,5 +80,25 @@ test('꺾이는 한 단의 양쪽 측면은 높이가 같고 같은 층은 틈 �
  for(const [ratio,expected] of [[-1,0],[2,1],[NaN,0]]){
   surface.terrainRelief.stepRiseRatio=ratio;
   assert.equal(corner(0,0)-corner(0,1),expected);
+ }
+});
+
+test('공용 단차는 네 칸의 모든 한 단 배치에서 회전해도 같은 모서리 높이를 유지한다',()=>{
+ const terrainRelief={...DEFAULT_TERRAIN_RELIEF,levelMaterials:[]};
+ const cells=[origin,{column:1,row:0},{column:0,row:1},{column:1,row:1}];
+ // 중앙 꼭짓점에 닿는 네 칸의 높낮이를 조합해 안쪽 꺾임과 대각선도 검사한다.
+ for(let mask=1;mask<15;mask++){
+  const heights=cells.map((_,index)=>(mask>>index)&1);
+  const surface={columns:2,rows:2,elevations:[heights.slice(0,2),heights.slice(2)],terrainRelief};
+  const mean=heights.reduce((sum,height)=>sum+height,0)/cells.length;
+  for(let rotation=0;rotation<4;rotation++){
+   const view=rotatedSurface(surface,rotation);
+   cells.forEach((cell,index)=>{
+    const position=toView(cell,surface,rotation);
+    const corner=readRoadSurfaceVertexHeight(position,.5-position.column,.5-position.row,view);
+    assert.equal(corner,mean+(heights[index]-mean)*.375);
+    assert.equal(readSurfaceHeight(position,view),heights[index]);
+   });
+  }
  }
 });
