@@ -451,7 +451,7 @@ function limitStackedOcclusion(fadedObjects){
  }
 }
 
-export function updateFieldActorOcclusion(currentGameScene,{limitStackedAlpha=false}={}){
+export function updateFieldActorOcclusion(currentGameScene,{limitStackedAlpha=false,onActorOccluded}={}){
  const fadedObjects=limitStackedAlpha?new Set():null;
  const fadedTowers=[],fadedObstacles=[];
  const currentActorRecords=currentGameScene.children.list.filter(currentSceneObject=>currentSceneObject.visible&&currentSceneObject.getBounds&&(currentSceneObject.getData?.(RENDER_DATA.selection)||currentSceneObject.getData?.(RENDER_DATA.actorVisible))).map(currentActorObject=>({object:currentActorObject,bounds:currentActorObject.getBounds(),depth:currentActorObject.depth}));
@@ -459,7 +459,7 @@ export function updateFieldActorOcclusion(currentGameScene,{limitStackedAlpha=fa
   const currentBaseAlpha=currentSceneObject.getData?.(OCCLUSION_BASE_ALPHA);
   if(currentBaseAlpha===undefined||!currentSceneObject.visible)continue;
   const currentObjectBounds=currentSceneObject.getData(OCCLUSION_BOUNDS)??currentSceneObject.getBounds();
-  const hiddenActor=currentActorRecords.find(currentActorRecord=>{
+  const coversActor=currentActorRecord=>{
    if(!shouldFadeFieldOccluder(currentObjectBounds,currentSceneObject.depth,currentActorRecord.bounds,currentActorRecord.depth))return false;
    // 발 기준점 아래에서 시작하는 면은 같은 높이의 앞 칸에 발끝만 닿아도 깜박일 수 있다.
    const terrainPanel = currentSceneObject.getData(TERRAIN_POLYGON_KEY);
@@ -477,7 +477,16 @@ export function updateFieldActorOcclusion(currentGameScene,{limitStackedAlpha=fa
     }
    }
    return false;
-  });
+  };
+  // 평소에는 첫 충돌에서 멈춘다. 검수 시에도 감쇠 순서는 첫 충돌 기준으로 유지한다.
+  const hiddenActor=currentActorRecords.find(coversActor);
+  if(onActorOccluded && hiddenActor && currentBaseAlpha>0){
+   onActorOccluded(currentSceneObject,hiddenActor.object);
+   for(let index=currentActorRecords.indexOf(hiddenActor)+1;index<currentActorRecords.length;index++){
+    const actor=currentActorRecords[index];
+    if(coversActor(actor))onActorOccluded(currentSceneObject,actor.object);
+   }
+  }
   currentSceneObject.setAlpha(currentBaseAlpha*(hiddenActor?FIELD_OCCLUSION_ALPHA:1));
   if(!hiddenActor)continue;
   if(currentBaseAlpha>0)fadedObjects?.add(currentSceneObject);

@@ -11,7 +11,17 @@ test('발끝과 미세한 겹침은 무시하고 몸을 가리는 면만 흐린�
   setAlpha(value){this.alpha=value;}};
  const render=()=>{updateFieldActorOcclusion({children:{list:[actor,panel]}});return panel.alpha;};
  assert.equal(render(),1);
+ const secondActor={...actor};
+ const hits=[];
+ const inspect=()=>updateFieldActorOcclusion({children:{list:[actor,secondActor,panel]}},{
+  onActorOccluded:(source,target)=>hits.push([source,target])
+ });
+ inspect();
+ assert.deepEqual(hits,[]);
  panel.y=0;
+ inspect();
+ assert.deepEqual(hits,[[panel,actor],[panel,secondActor]]);
+ assert.equal(panel.alpha,.4);
  assert.equal(render(),.4);
  actor.getData=key=>({fieldActorVisibility:true,fieldOcclusionPolygon:rectangle(0,0,1)})[key];
  assert.equal(render(),1);

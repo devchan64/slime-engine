@@ -96,7 +96,7 @@ export const FIELD_OCCLUSION_ALPHA:number;
 /** 렌더 객체에 가림 검사에 쓸 정보를 기록하고 같은 객체를 반환한다. */
 export function markFieldOcclusionObject<T>(currentRenderObject:T,currentPanelPoints?:SurfacePoint[]):T;
 /** 장면의 개체와 전경 겹침을 다시 검사해 가림 객체의 불투명도를 갱신한다. */
-export function updateFieldActorOcclusion(currentGameScene:Phaser.Scene,options?:{limitStackedAlpha?:boolean}):void;
+export function updateFieldActorOcclusion(currentGameScene:Phaser.Scene,options?:{limitStackedAlpha?:boolean;onActorOccluded?:(occluder:Phaser.GameObjects.GameObject,actor:Phaser.GameObjects.GameObject)=>void}):void;
 /** 가림 객체의 깊이가 더 크고 두 경계 사각형의 내부가 겹칠 때만 true다. */
 export function shouldFadeFieldOccluder(currentOccluderBounds:{x:number;y:number;width:number;height:number},currentOccluderDepth:number,currentActorBounds:{x:number;y:number;width:number;height:number},currentActorDepth:number):boolean;
 

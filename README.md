@@ -137,3 +137,7 @@ music.update('/audio/field.mp3', 0.5);
 ### 전투 이동 범위 색상
 
 `@slime/engine/battle/movementReserve`의 `movementReserveColors(cells, key)`는 타일 좌표를 화면과 같은 키로 변환해 24비트 RGB 값을 반환한다. `apReserve`는 공격·방어 비용 확보(both), 공격 비용 확보(attack), 추가 소모에 따라 달라짐(conditional), 공격 비용 부족(low)을 구분한다. `maxReachableSteps`가 지정된 중단 경로, 미지원 판정, 기존 전투는 색상표에서 제외한다. 경로와 위험 표시는 호출자가 그 위에 별도로 그린다.
+
+### 필드 가림 관찰
+
+`updateFieldActorOcclusion(scene, {onActorOccluded})`는 선택 콜백에 직접 겹친 전경 객체와 인물 객체를 순서대로 전달합니다. 한 전경이 여러 인물을 가리면 각 쌍마다 한 번 호출합니다. 같은 타일이라 함께 흐려진 면은 직접 겹친 경우에만 보고합니다. 콜백은 장면을 변경하지 않아야 하며 예외가 발생하면 해당 프레임의 갱신이 중단됩니다.
