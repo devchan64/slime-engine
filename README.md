@@ -133,3 +133,7 @@ music.update('/audio/field.mp3', 0.5);
 ### 전경이 여러 겹인 전투판
 
 `updateFieldActorOcclusion(scene, {limitStackedAlpha: true})`는 배우와 실제로 겹쳐 흐려진 전경과 그 타일의 면을 대상으로 한다. 월드 좌표의 경계 사각형이 겹친 수를 자기 자신까지 포함해 n으로 두고 각 면의 기본 알파에 `1 - (1 - FIELD_OCCLUSION_ALPHA) ** (1 / n)`을 곱한 값으로 상한을 정한다. 일반 알파 합성에서 한 겹의 가림보다 진해지지 않는다. 경계 사각형은 투명 여백도 포함하므로 실제 교집합보다 넓게 흐려질 수 있다. 기본값은 비활성이다. 이동·시점 변경 뒤에도 매 프레임 기본 알파에서 다시 계산하며 지형 경계선은 보정한 면의 감쇠율을 따른다.
+
+### 전투 이동 범위 색상
+
+`@slime/engine/battle/movementReserve`의 `movementReserveColors(cells, key)`는 타일 좌표를 화면과 같은 키로 변환해 24비트 RGB 값을 반환한다. `apReserve`는 공격·방어 비용 확보(both), 공격 비용 확보(attack), 추가 소모에 따라 달라짐(conditional), 공격 비용 부족(low)을 구분한다. `maxReachableSteps`가 지정된 중단 경로, 미지원 판정, 기존 전투는 색상표에서 제외한다. 경로와 위험 표시는 호출자가 그 위에 별도로 그린다.

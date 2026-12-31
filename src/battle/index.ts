@@ -9,3 +9,4 @@ export * from './movementOutline.js';
 export * from './turnPlaque.js';
 export * from './turnPlaquePlacement.js';
 export * from './battleResultOverlay.js';
+export * from './movementReserve.js';
