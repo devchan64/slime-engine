@@ -48,26 +48,46 @@ def cost_at(board: dict, pos: dict) -> dict:
     return _tile_rule(board, point(pos))
 
 
+MOVEMENT_POLICY = "movementApPolicy"
+PROGRESSIVE = 1
+MOVED_STEPS = "movedSteps"
+# 구간의 시작 전까지 이미 이동한 칸 수, 다음 한 칸의 추가 AP
+SURCHARGES = ((8, 4), (6, 2), (4, 1))
+
+
+def movement_surcharge(board: dict, moved: int) -> int:
+    """기존 전장은 정책이 없으므로 고정 지형 비용만 사용한다."""
+    if board.get(MOVEMENT_POLICY) != PROGRESSIVE:
+        return 0
+    return next((extra for threshold, extra in SURCHARGES if moved >= threshold), 0)
+
+
+def step_rule(board: dict, cell: Cell, moved: int) -> dict:
+    rule = _tile_rule(board, cell)
+    extra = movement_surcharge(board, moved)
+    return {**rule, BASE_COST: rule[BASE_COST] + extra} if extra else rule
+
+
 def battle_step_charge(
-    board: dict, pos: dict, balance: int, *, draw: Callable[[], int] | None,
+    board: dict, pos: dict, balance: int, *, draw: Callable[[], int] | None, moved: int = 0,
 ) -> StepCharge | None:
     """추첨 상태가 없는 이전 전투는 draw=None으로 고정 비용을 적용한다. 잔액이 없으면 칸을 읽지 않는다."""
     if balance < BATTLE_STEP_AP:
         return None
     if draw is None:
         return StepCharge(BATTLE_STEP_AP, balance - BATTLE_STEP_AP, None, 0)
-    return charge_step(balance, cost_at(board, pos), draw)
+    return charge_step(balance, step_rule(board, point(pos), moved), draw)
 
 
-def forecast_route(board: dict, path: Path) -> CostForecast:
+def forecast_route(board: dict, path: Path, *, moved: int = 0) -> CostForecast:
     """출발점을 뺀 경로의 최소·최대·기대 비용을 난수 추첨 없이 합산한다."""
-    return forecast_path(_tile_rule(board, cell) for cell in path)
+    return forecast_path(step_rule(board, cell, index) for index, cell in enumerate(path, moved))
 
 
-def reachable_steps(board: dict, path: Path, balance: int) -> int:
+def reachable_steps(board: dict, path: Path, balance: int, *, moved: int = 0) -> int:
     """추첨 없이 가장 멀리 갈 수 있는 걸음 수를 구한다. 마지막 칸의 추가 비용은 빚이 될 수 있다."""
     for index, cell in enumerate(path):
-        rule = _tile_rule(board, cell)
+        rule = step_rule(board, cell, moved + index)
         if balance < rule[BASE_COST]:
             return index
         balance -= forecast_step(rule).minimum
@@ -100,6 +120,13 @@ def battle_routes(
         limit=limit, base_ap_budget=base_ap_budget, first_step_ap=first_step_ap, future_step_ap=future_step_ap,
     )
 
+    moved = actor.get(MOVED_STEPS, 0)
+    progressive = board.get(MOVEMENT_POLICY) == PROGRESSIVE and AP_COSTS in board
+
+    def surcharge(steps: int) -> tuple[int, int]:
+        extra = movement_surcharge(board, moved + steps)
+        return extra, extra * BASIS_POINTS
+
     def required_entry_ap(destination: dict) -> int:
         """진입 가능 여부는 추가 비용 추첨 전의 기본 AP로 판단한다."""
         if AP_COSTS not in board:
@@ -110,7 +137,8 @@ def battle_routes(
         if not permits_unit_step(board, actor, origin, destination, blocked):
             return None
         if first_step_ap is not None and point(origin) == point(actor[POSITION]):
-            if required_entry_ap(destination) > first_step_ap:
+            # 장기 접근은 이번에 실행할 첫걸음만 현재 누진 구간으로 검사한다.
+            if required_entry_ap(destination) + movement_surcharge(board, moved) > first_step_ap:
                 return None
         if AP_COSTS not in board:
             return BATTLE_STEP_AP * BASIS_POINTS
@@ -120,6 +148,7 @@ def battle_routes(
     if base_ap_budget is not None:
         yield from weighted_routes(
             actor[POSITION], step_cost, limit=base_ap_budget, budget_cost=required_entry_ap,
+            step_surcharge=surcharge if progressive else None,
         )
         return
     if future_step_ap is None:
@@ -134,3 +163,24 @@ def battle_routes(
         return min(first_step_ap, spent + minimum)
 
     yield from weighted_routes(actor[POSITION], step_cost, advance_spent=advance_spent)
+
+
+class MovementReserve:
+    """이동 후 기본 공격·방어에 쓸 수 있는 AP 구간. 사거리와 대상 유무는 별도 판정한다."""
+
+    BOTH = "both"
+    ATTACK = "attack"
+    CONDITIONAL = "conditional"
+    LOW = "low"
+
+
+def movement_reserve(balance: int, minimum: int, maximum: int, attack: int, guard: int | None) -> str:
+    """추가 비용이 최대여도 확보되는 행동을 우선하고, 공격이 불확실한 구간을 분리한다."""
+    remaining = balance - maximum
+    if guard is not None and remaining >= attack + guard:
+        return MovementReserve.BOTH
+    if remaining >= attack:
+        return MovementReserve.ATTACK
+    if balance - minimum >= attack:
+        return MovementReserve.CONDITIONAL
+    return MovementReserve.LOW
