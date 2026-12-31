@@ -141,3 +141,12 @@ music.update('/audio/field.mp3', 0.5);
 ### 필드 가림 관찰
 
 `updateFieldActorOcclusion(scene, {onActorOccluded})`는 선택 콜백에 직접 겹친 전경 객체와 인물 객체를 순서대로 전달합니다. 한 전경이 여러 인물을 가리면 각 쌍마다 한 번 호출합니다. 같은 타일이라 함께 흐려진 면은 직접 겹친 경우에만 보고합니다. 콜백은 장면을 변경하지 않아야 하며 예외가 발생하면 해당 프레임의 갱신이 중단됩니다.
+
+### 장면 배치와 지면 합성
+
+1.1.63부터 다음 경로를 `@slime/engine/` 아래에서 가져온다. 좌표는 투영된 월드 좌표이며 셀은 column과 row로 구분한다.
+
+- `camera/storyFraming`과 `camera/followShot`은 인물의 발과 키를 기준으로 화면 중심과 배율을 계산한다. 빈 시작 대형이나 양수가 아닌 뷰 크기에서는 시작 구도를 반환하지 않는다.
+- `actor/routeSample`은 양수인 전체 소요 시간과 경과 시간(ms)에서 현재 칸·다음 칸·진행률을 구한다. `actor/storyFollowers`는 통행 콜백이 허용한 칸과 직전 대형을 사용한다. `actor/fieldRouteFootprints`는 길이가 0인 구간을 건너뛰며 각도 보정은 라디안이다. `animation/idlePhase`는 비어 있지 않은 ID와 양의 정수 주기에서 재생 시차를 구한다.
+- `town/townDisplay`, `town/labelPicking`, `actor/labelPlacement`, `battle/labelSpacing`은 건물 표시와 명패 배치·판정을 제공한다. 볼록 윤곽의 테두리는 선택 영역에서 제외하며 두 이름 사이 여백은 CSS 픽셀로 받는다.
+- `field/tileConnections`는 북·동·남·서 순서의 연결 비트를 반환한다. `field/fieldTransitions`와 `field/roadBlend`는 이웃 재질과 마스크를 합성한다. `field/groundDecals`는 타일 내부의 정규화된 위치와 도 단위 회전으로 합성한다. 텍스처 누락·범위 오류는 예외로 알린다. 재질 선택과 통행 조건은 호출자가 제공한다.

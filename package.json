@@ -1,6 +1,6 @@
 {
   "name": "@slime/engine",
-  "version": "1.1.62",
+  "version": "1.1.63",
   "private": true,
   "type": "module",
   "license": "SEE LICENSE IN LICENSE",
@@ -33,6 +33,12 @@
     "./actor/*": "./dist/actor/*.js",
     "./battle": "./dist/battle/index.js",
     "./battle/*": "./dist/battle/*.js",
+    "./animation/idlePhase": "./dist/animation/idlePhase.js",
+    "./field/roadBlend": "./dist/field/roadBlend.js",
+    "./field/groundDecals": "./dist/field/groundDecals.js",
+    "./field/fieldTransitions": "./dist/field/fieldTransitions.js",
+    "./field/tileConnections": "./dist/field/tileConnections.js",
+    "./camera/storyFraming": "./src/camera/storyFraming.mjs",
     "./renderers": "./scripts/renderers.mjs"
   },
   "scripts": {
