@@ -35,7 +35,7 @@ export {BUILDING_GRADIENT_DEFAULTS} from './shadows.mjs';
 export {BILLBOARD_GRADIENT_DEFAULTS} from './shadows.mjs';
 export {buildBillboardShadowLayers} from './shadows.mjs';
 export {buildBuildingShadowLayers} from './shadows.mjs';
-export {drawBillboardContactShadow} from './adapters/phaser.mjs';
+export {drawBillboardContactShadow,drawTerrainShadowLayers} from './adapters/phaser.mjs';
 export {drawFieldSceneryObject} from './adapters/phaser.mjs';
 export {FIELD_SCENERY_TILE_ANCHORS} from './placement.mjs';
 export {drawLayeredFieldBillboard} from './adapters/phaser.mjs';

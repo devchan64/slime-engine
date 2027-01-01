@@ -124,7 +124,7 @@ music.update('/audio/field.mp3', 0.5);
 
 `resolveFieldSceneryPlacement`는 소속 타일의 화면 중심(px)과 타일 너비·높이(px), 시계 방향 90도 단위의 `rotation`을 받습니다. 반환값의 `position`은 회전 전 논리 앵커(열·행)이며 `screen`은 그리기에 사용할 화면 좌표입니다. `drawFieldSceneryObject`에는 이 `screen`과 같은 시점·타일 치수를 전달합니다.
 
-`kind: 'decoration'`, `billboardAnchorMode: 'tile-intersection'`, `shadowCoordinateVersion: 2`인 장식의 회전 중심은 점유 영역 중심에서 `shadowOffsetColumn`, `shadowOffsetRow`만큼 이동한 지점입니다. 단위는 칸입니다. 지면과 함께 이 지점을 회전하고 이미지 하단과의 화면 간격은 기본 시점과 같게 유지합니다. 그림자를 꺼도 장식 위치는 같습니다. 그림자 외곽은 지면을 따라 회전하며 다른 높이와 맵 밖에서는 잘립니다. 이전 좌표 버전과 건물은 기존 앵커 규칙을 따릅니다.
+`kind: 'decoration'`, `billboardAnchorMode: 'tile-intersection'`, `shadowCoordinateVersion: 2`인 장식의 회전 중심은 점유 영역 중심에서 `shadowOffsetColumn`, `shadowOffsetRow`만큼 이동한 지점입니다. 단위는 칸입니다. 지면과 함께 이 지점을 회전하고 이미지 하단과의 화면 간격은 기본 시점과 같게 유지합니다. 그림자를 꺼도 장식 위치는 같습니다. 그림자 외곽은 접지 중심을 기준으로 이미지와 같은 화면 방향을 유지합니다. 회전한 지면에서 다른 높이와 맵 밖에 걸친 부분은 잘립니다. 이전 좌표 버전과 건물은 기존 앵커 규칙을 따릅니다.
 
 ## 필드 절벽 윤곽
 
@@ -150,3 +150,9 @@ music.update('/audio/field.mp3', 0.5);
 - `actor/routeSample`은 양수인 전체 소요 시간과 경과 시간(ms)에서 현재 칸·다음 칸·진행률을 구한다. `actor/storyFollowers`는 통행 콜백이 허용한 칸과 직전 대형을 사용한다. `actor/fieldRouteFootprints`는 길이가 0인 구간을 건너뛰며 각도 보정은 라디안이다. `animation/idlePhase`는 비어 있지 않은 ID와 양의 정수 주기에서 재생 시차를 구한다.
 - `town/townDisplay`, `town/labelPicking`, `actor/labelPlacement`, `battle/labelSpacing`은 건물 표시와 명패 배치·판정을 제공한다. 볼록 윤곽의 테두리는 선택 영역에서 제외하며 두 이름 사이 여백은 CSS 픽셀로 받는다.
 - `field/tileConnections`는 북·동·남·서 순서의 연결 비트를 반환한다. `field/fieldTransitions`와 `field/roadBlend`는 이웃 재질과 마스크를 합성한다. `field/groundDecals`는 타일 내부의 정규화된 위치와 도 단위 회전으로 합성한다. 텍스처 누락·범위 오류는 예외로 알린다. 재질 선택과 통행 조건은 호출자가 제공한다.
+
+같은 열 축을 따라 이어지는 정적 장식은 위 조건에서 `alignToColumn: true`를 지정할 수 있습니다. 90°·270°에서는 접지 중심을 기준으로 본체와 앵커의 화면 좌우를 반전하고 그림자 장축도 함께 전환합니다. 0°·180°에는 원본 방향을 사용합니다. 점유 칸과 논리 앵커는 유지합니다. 배치·깊이·그리기 호출에 같은 장식 레코드와 회전을 전달하세요.
+
+곡선 지물은 `drawTerrainShadowLayers(scene, position, tileCenter, layers, depth, options)`로 접지 그림자를 그릴 수 있습니다. 소속 칸 좌표, 그 칸의 투영 중심(px), 같은 화면 좌표계의 볼록 다각형 조각과 알파, 본체 깊이를 전달합니다. `options.shadowSurface`는 필수이며 투영 시점과 타일 크기를 본체와 맞춥니다. 동일 고도에서만 표시하고 본체 깊이 아래로 제한합니다. 빈 배열과 그림자 비활성화는 null을 반환합니다. 본체 제거 시 반환 객체의 `destroy()`를 호출합니다.
+
+열 방향으로 연속된 장식에는 어댑터가 `columnJoins.start` 또는 `columnJoins.end`를 지정할 수 있다. 값은 그림자 중심 기준 월드 열 단위의 부호 있는 접합 위치다. 기본 둥근 사각형에서 지정한 끝의 모든 농도층을 해당 단면에 맞추고 열린 끝은 기존 감쇠를 유지한다. 지형 클리핑은 접합 후 적용한다.

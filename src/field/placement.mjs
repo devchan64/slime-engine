@@ -227,17 +227,30 @@ export function resolveShadowGroundOffset(record){
  return {column:origin.column+(record.shadowOffsetColumn??0),row:origin.row+(record.shadowOffsetRow??0)};
 }
 
+/** 정면 고정 장식의 접지점과 외곽 방향에 같은 좌표 규칙을 적용한다. */
+export function usesScreenFacingContact(record) {
+  return record.kind === FIELD_SCENERY_KIND.decoration &&
+    record.billboardAnchorMode === TILE_INTERSECTION && record.shadowCoordinateVersion === 2;
+}
+
+/** 열 방향으로 이어지는 장식은 투영 대각선이 달라진 시점에서만 좌우를 바꾼다. */
+export function mirrorsColumnDecoration(record, rotation) {
+ return record.alignToColumn === true && usesScreenFacingContact(record) && rotation % 2 !== 0;
+}
+
 /** 정면을 유지하는 장식은 접지점만 지면과 함께 돌린다. 그림 안의 접지점부터 이미지 하단까지는 화면 방향을 유지한다. */
 export function resolveViewAnchorOffset(record,rotation,anchor){
- if(!rotation||record.kind!==FIELD_SCENERY_KIND.decoration||
-    record.billboardAnchorMode!==TILE_INTERSECTION||record.shadowCoordinateVersion!==2){
+ if(!rotation || !usesScreenFacingContact(record)){
   return rotateSurfacePosition(anchor,rotation);
  }
  const contact=resolveShadowGroundOffset(record);
  const rotated=rotateSurfacePosition(contact,rotation);
+ // 접지 중심 상대 열·행을 맞바꾸면 화면의 높이는 유지되고 가로 거리만 반전된다.
+ const mirror=mirrorsColumnDecoration(record,rotation);
+ const column=anchor.column-contact.column, row=anchor.row-contact.row;
  return {
-  column:rotated.column+(anchor.column-contact.column),
-  row:rotated.row+(anchor.row-contact.row),
+  column:rotated.column+(mirror ? row : column),
+  row:rotated.row+(mirror ? column : row),
  };
 }
 

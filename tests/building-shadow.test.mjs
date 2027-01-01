@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {resolveFieldSceneryPlacement,buildBillboardShadowLayers,buildBillboardShadowPolygon,buildBuildingShadowLayers,drawBillboardContactShadow} from '../src/field/field-renderer.mjs';
+import {resolveFieldSceneryPlacement,buildBillboardShadowLayers,buildBillboardShadowPolygon,buildBuildingShadowLayers,drawBillboardContactShadow,drawTerrainShadowLayers} from '../src/field/field-renderer.mjs';
 
 const center={x:120,y:80};
 const base=buildBillboardShadowPolygon(4,4,center,{tileWidth:80,tileHeight:40,shadowShape:'rectangle',shadowScaleX:4.52,shadowScaleY:4.64});
@@ -73,6 +73,86 @@ test('교차점 장식의 밑부분은 네 시점에서 지면 그림자에 같�
    const shadowCenter=(Math.min(...values)+Math.max(...values))/2;
    near(shadowCenter,center[axis]+scale*contact[rotation][index]);
    near(placement.screen[axis]-shadowCenter,scale*(image[index]-contact[0][index]));
+  }
+ }
+});
+
+test('비대칭 접지 윤곽은 정면 고정 장식에서만 이미지 기준으로 유지된다', () => {
+ const record = {kind:'decoration',position:{column:1,row:1},billboardAnchorMode:'tile-intersection',
+  shadowCoordinateVersion:2,shadowSizeVersion:2,groundFootprintColumns:2,groundFootprintRows:1,
+  shadowOffsetColumn:-.16,shadowOffsetRow:-.17,shadowScaleX:.89,shadowScaleY:.3,anchorX:0,anchorY:-.23};
+ function relativeOutline(object, rotation) {
+  const options = {rotation,tileWidth:80,tileHeight:40};
+  const {screen} = resolveFieldSceneryPlacement(object,center,options);
+  let outline;
+  const scene = {add:{graphics:()=>({setDepth(){return this},fillStyle(){},fillPoints(points){outline??=points}})}};
+  drawBillboardContactShadow(scene,object,screen,100,options);
+  return outline.map(p=>[p.x-screen.x,p.y-screen.y].map(value=>Number(value.toFixed(6))));
+ }
+ for(const shadowShape of [undefined,'circle','rectangle']){
+  const object = {...record,shadowShape};
+  for(const turn of [1,2,3]) assert.deepEqual(relativeOutline(object,turn),relativeOutline(object,0));
+ }
+ for(const legacy of [{...record,shadowCoordinateVersion:1},{...record,kind:'billboard'}])
+  assert.notDeepEqual(relativeOutline(legacy,1),relativeOutline(legacy,0));
+});
+
+test('열 정렬 장식은 회전한 열의 투영선에서 양 끝과 그림자 중심을 유지한다', () => {
+ const record={kind:'decoration',position:{column:0,row:0},billboardAnchorMode:'tile-intersection',
+  alignToColumn:true,shadowCoordinateVersion:2,shadowSizeVersion:2,groundFootprintColumns:3,
+  groundFootprintRows:1,anchorX:-.3,anchorY:.6,shadowScaleX:1,shadowScaleY:.7};
+ const centers=[[40,20],[-40,20],[-40,-20],[40,-20]];
+ for(const [rotation,[x,y]] of centers.entries()){
+  const options={rotation,tileWidth:80,tileHeight:40};
+  const {screen}=resolveFieldSceneryPlacement(record,{x:0,y:0},options);
+  const sign=rotation%2 ? -1 : 1;
+  near(screen.x-x,sign*(-4));
+  near(screen.y-y,54);
+  let outline;
+  const scene={add:{graphics:()=>({setDepth(){return this},fillStyle(){},fillPoints(points){outline??=points}})}};
+  drawBillboardContactShadow(scene,record,screen,100,options);
+  near(outline.reduce((sum,p)=>sum+p.x,0)/outline.length,x);
+  assert.ok(sign*outline.reduce((sum,p)=>sum+(p.x-x)*(p.y-y),0)>0);
+ }
+});
+
+test('곡선 접지 조각은 단차에서 잘리고 본체 아래에 남으며 함께 해제된다',()=>{
+ const options={shadowSurface:{columns:2,rows:1,elevations:[[0,1]]},tileWidth:80,tileHeight:40};
+ const layers=[{alpha:.35,points:[{x:-50,y:-30},{x:100,y:-30},{x:100,y:50},{x:-50,y:50}]}];
+ let removed=0;
+ const tiles=[];
+ const scene={add:{graphics(){
+  const tile={
+   setDepth(z){this.z=z;return this;},
+   fillStyle(color,alpha){this.alpha=alpha;},
+   fillPoints(points){this.points=points;},
+   destroy(){removed++;},
+  };
+  tiles.push(tile);
+  return tile;
+ }}};
+ const draw=opts=>drawTerrainShadowLayers(scene,{column:0,row:0},{x:0,y:0},layers,-50,opts);
+ assert.equal(draw({...options,billboardShadows:false}),null);
+ const shadow=draw(options);
+ assert.equal(tiles.length,1);
+ assert.ok(tiles[0].z < -50);
+ assert.equal(tiles[0].alpha,.35);
+ assert.ok(tiles[0].points.every(p=>Math.abs(p.x)/40+Math.abs(p.y)/20<=1.000001));
+ shadow.destroy();
+ assert.equal(removed,1);
+});
+
+test('연결된 열 끝은 바깥 윤곽과 안쪽 농도층 모두 이웃 단면까지 닿는다',()=>{
+ for(let rotation=0;rotation<4;rotation++){
+  for(const scale of [1,.55]){
+   const points=buildBillboardShadowPolygon(3,1,center,{tileWidth:80,tileHeight:40,rotation,
+    columnJoins:{end:1.5}},scale);
+   const columns=points.map(p=>{
+    const x=(p.x-center.x)/80,y=(p.y-center.y)/40;
+    return [y+x,y-x,-y-x,x-y][rotation];
+   });
+   near(Math.max(...columns),1.5);
+   near(Math.min(...columns),-1.5*scale);
   }
  }
 });

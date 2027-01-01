@@ -22,11 +22,21 @@ export function buildBillboardShadowPolygon(currentColumnCount,currentRowCount,c
  }
  const currentCornerRadius=Math.min(currentHalfColumn,currentHalfRow)*BILLBOARD_SHADOW_PROFILE.cornerRatio;
  const currentCornerCenters=[[currentHalfColumn-currentCornerRadius,currentHalfRow-currentCornerRadius],[-currentHalfColumn+currentCornerRadius,currentHalfRow-currentCornerRadius],[-currentHalfColumn+currentCornerRadius,-currentHalfRow+currentCornerRadius],[currentHalfColumn-currentCornerRadius,-currentHalfRow+currentCornerRadius]];
- return currentCornerCenters.flatMap(([currentColumnOffset,currentRowOffset],currentCornerIndex)=>Array.from({length:BILLBOARD_SHADOW_PROFILE.cornerSteps+1},(_,currentStepIndex)=>{
+ return currentCornerCenters.flatMap(([currentColumnOffset,currentRowOffset],currentCornerIndex)=>{
+  // 이어지는 끝은 농도별로 폭만 줄이고 열 방향 경계는 이웃 단면에 고정한다.
+  const joins=currentRenderOptions.columnJoins;
+  const edge=currentColumnOffset>0 ? joins?.end : joins?.start;
+  if(Number.isFinite(edge)){
+   const v=rotateSurfacePosition({column:edge,row:Math.sign(currentRowOffset)*currentHalfRow},currentRenderOptions.rotation??0);
+   return [{x:currentCenterPoint.x+(v.column-v.row)*currentRenderOptions.tileWidth/2,
+    y:currentCenterPoint.y+(v.column+v.row)*currentRenderOptions.tileHeight/2}];
+  }
+  return Array.from({length:BILLBOARD_SHADOW_PROFILE.cornerSteps+1},(_,currentStepIndex)=>{
   const currentArcAngle=(currentCornerIndex+currentStepIndex/BILLBOARD_SHADOW_PROFILE.cornerSteps)*Math.PI/2;
   const currentWorldPoint=rotateSurfacePosition({column:currentColumnOffset+Math.cos(currentArcAngle)*currentCornerRadius,row:currentRowOffset+Math.sin(currentArcAngle)*currentCornerRadius},currentRenderOptions.rotation??0);
   return {x:currentCenterPoint.x+(currentWorldPoint.column-currentWorldPoint.row)*currentRenderOptions.tileWidth/2,y:currentCenterPoint.y+(currentWorldPoint.column+currentWorldPoint.row)*currentRenderOptions.tileHeight/2};
- }));
+  });
+ });
 }
 
 /** 볼록한 지면 경계로 그림자를 자른다. 타일마다 깊이를 부여해 앞 타일의 덮임을 방지한다. */
@@ -58,14 +68,14 @@ export const BILLBOARD_GRADIENT_DEFAULTS=Object.freeze({
 });
 
 // 빌보드의 길이는 각 축 반경에 대한 비율이다. 줌과 무관하게 원래 타일 크기로 단계 수를 정한다.
-export function buildBillboardShadowLayers(points,center,settings,tileHeight=40){
+export function buildBillboardShadowLayers(points,center,settings,tileHeight=40,outlineAtScale){
  const start=settings.shadowGradientStart??BILLBOARD_GRADIENT_DEFAULTS.shadowGradientStart;
  const length=settings.shadowLengthRatio??BILLBOARD_GRADIENT_DEFAULTS.shadowLengthRatio;
  const opacity=settings.shadowOpacity??BILLBOARD_GRADIENT_DEFAULTS.shadowOpacity;
  if(!opacity || !(start+length))return [];
  const radius=Math.max(...points.map(point=>Math.abs(point.y-center.y)))*40/tileHeight;
  const steps=!length?1:radius<12?6:radius<30?8:12;
- return buildContactGradientLayers(points,center,start,length,length,opacity,steps,true);
+ return buildContactGradientLayers(points,center,start,length,length,opacity,steps,true,outlineAtScale);
 }
 
 // 투영된 중심을 유지하고 각 화면 축의 양 끝을 월드 픽셀 단위로 확장한다.
@@ -79,7 +89,7 @@ export function buildBuildingShadowLayers(points,center,settings,tileWidth=80,ti
  return buildContactGradientLayers(points,center,start,dx/rx,dy/ry,opacity,dx||dy?24:1);
 }
 
-export function buildContactGradientLayers(points,center,start,lengthX,lengthY,opacity,steps,includeOutline=false){
+export function buildContactGradientLayers(points,center,start,lengthX,lengthY,opacity,steps,includeOutline=false,outlineAtScale){
  const layers=[];
  let previous=0;
  for(let i=steps-1;i>=0;i--){
@@ -89,7 +99,7 @@ export function buildContactGradientLayers(points,center,start,lengthX,lengthY,o
   const alpha=previous===1?0:(target-previous)/(1-previous);
   const distance=includeOutline && steps>1 ? (start===0 ? (i+1)/steps : i/(steps-1)) : t;
   const sx=start+lengthX*distance,sy=start+lengthY*distance;
-  layers.push({alpha,points:sx===1 && sy===1 ? points : points.map(p=>({
+  layers.push({alpha,points:outlineAtScale ? outlineAtScale(sx) : sx===1 && sy===1 ? points : points.map(p=>({
    x:center.x+(p.x-center.x)*sx,y:center.y+(p.y-center.y)*sy
   }))});
   previous=target;

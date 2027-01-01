@@ -6,7 +6,7 @@ import {RENDER_DATA, TERRAIN_DEPTH, TERRAIN_MATERIAL_BOUNDARY_ENABLED, resolveMa
 import {LEGACY_TOWER_TEXTURE} from './legacy-assets.mjs';
 import {readGroundSurfaceHeight, FIELD_RENDER_METRICS, rotateSurfacePosition, readSurfaceHeight, findSurfaceStair} from '../../surface/field-surface.mjs';
 import {groundCornerLight, FIELD_FACE_KIND, FIELD_QUAD_TRIANGLES, FIELD_CELL_CORNERS, FIELD_BOUNDARY_NEIGHBORS, resolveFieldSurfaceDepth, buildFieldCellGeometry, buildFieldPanelVertices, buildElevationBorders, buildFieldMaterialEdges, buildFieldRoadEdges, buildFieldCliffEdges, buildContinuousCliffLayers, resolveTerrainAmbientTint, resolveFieldAuraUvs} from '../terrain.mjs';
-import {resolveViewAnchorOffset, usesTileAnchor, FIELD_SCENERY_KIND, resolveBillboardGroundDepth, resolveShadowGroundOffset, resolveBillboardAnchorOffset, resolveBillboardDepthOffset, BILLBOARD_FRONT_DEPTH_OFFSET, BILLBOARD_ANCHORED_LAYER_OFFSET, resolveFieldSceneryPlacement} from '../placement.mjs';
+import {mirrorsColumnDecoration, usesScreenFacingContact, resolveViewAnchorOffset, usesTileAnchor, FIELD_SCENERY_KIND, resolveBillboardGroundDepth, resolveShadowGroundOffset, resolveBillboardAnchorOffset, resolveBillboardDepthOffset, BILLBOARD_FRONT_DEPTH_OFFSET, BILLBOARD_ANCHORED_LAYER_OFFSET, resolveFieldSceneryPlacement} from '../placement.mjs';
 import {resolveMonsterFieldShadow, BILLBOARD_SHADOW_PROFILE, buildBillboardShadowPolygon, clipBillboardShadowPolygon, buildBillboardShadowLayers, buildBuildingShadowLayers} from '../shadows.mjs';
 import {FIELD_OCCLUSION_ALPHA, shouldFadeFieldOccluder, FIELD_OCCLUSION_SAMPLE_COUNT, FIELD_OCCLUSION_ALPHA_THRESHOLD, containsFieldOcclusionPoint} from '../occlusion.mjs';
 import {readFieldFrameAlpha} from './pixels.mjs';
@@ -311,48 +311,31 @@ export function drawBillboardContactShadow(currentGameScene,currentObjectRecord,
  const currentAnchorDepthOffset=usesTileAnchor(currentObjectRecord)?(currentDepthAnchorOffset.column+currentDepthAnchorOffset.row)*TERRAIN_DEPTH.stride:0;
  const currentShadowDepth=currentRenderDepth-currentAnchorDepthOffset-(currentDepthAnchorOffset.column+currentDepthAnchorOffset.row>0?TERRAIN_DEPTH.actor:0)-TERRAIN_DEPTH.overlay+TERRAIN_DEPTH.surface+BILLBOARD_SHADOW_PROFILE.depthOffset;
  const center={x:currentShadowX,y:currentShadowY};
- const outline=buildBillboardShadowPolygon(currentColumnCount,currentRowCount,center,{
-  tileWidth:currentTileWidth,tileHeight:currentTileHeight,rotation:currentRenderOptions.rotation??0,
+ const joins=currentObjectRecord.columnJoins;
+ const outlineAtScale=scale=>buildBillboardShadowPolygon(currentColumnCount,currentRowCount,center,{
+  columnJoins:joins,
+  tileWidth:currentTileWidth,tileHeight:currentTileHeight,
+  // 이미지와 같은 방향을 유지하되 접지 중심과 지형 클리핑은 월드 회전을 따른다.
+  rotation:!joins && usesScreenFacingContact(currentObjectRecord)
+   ? Number(mirrorsColumnDecoration(currentObjectRecord,currentRenderOptions.rotation ?? 0))
+   : (currentRenderOptions.rotation ?? 0),
   shadowScaleX:currentShadowColumnLength,shadowScaleY:currentShadowRowLength,shadowShape:currentObjectRecord.shadowShape
- });
+ },scale);
+ const outline=outlineAtScale(1);
  const currentLayerPolygons=currentObjectRecord.kind===FIELD_SCENERY_KIND.tower && currentObjectRecord.shadowShape
   ?buildBuildingShadowLayers(outline,center,currentObjectRecord,currentTileWidth,currentTileHeight)
-  :buildBillboardShadowLayers(outline,center,currentObjectRecord,currentTileHeight);
+  :buildBillboardShadowLayers(outline,center,currentObjectRecord,currentTileHeight,joins ? outlineAtScale : undefined);
  if(!currentLayerPolygons.length)return null;
  const currentMapSurface=currentRenderOptions.shadowSurface;
  if(currentMapSurface){
-  const currentShadowGraphics=[];
-  const shadowCenters=[];
-  const currentOriginHeight=readGroundSurfaceHeight(currentObjectRecord.position,currentMapSurface);
-  const currentOuterPoints=currentLayerPolygons[0].points;
-  const currentShadowBounds={left:Math.min(...currentOuterPoints.map(currentPointValue=>currentPointValue.x)),right:Math.max(...currentOuterPoints.map(currentPointValue=>currentPointValue.x)),top:Math.min(...currentOuterPoints.map(currentPointValue=>currentPointValue.y)),bottom:Math.max(...currentOuterPoints.map(currentPointValue=>currentPointValue.y))};
-  for(let currentRowIndex=0;currentRowIndex<currentMapSurface.rows;currentRowIndex++)for(let currentColumnIndex=0;currentColumnIndex<currentMapSurface.columns;currentColumnIndex++){
-   const currentCellPosition={column:currentColumnIndex,row:currentRowIndex};
-   if(readGroundSurfaceHeight(currentCellPosition,currentMapSurface)!==currentOriginHeight||findSurfaceStair(currentCellPosition,currentMapSurface))continue;
-   const currentCellOffset=rotateSurfacePosition({column:currentColumnIndex-currentObjectRecord.position.column,row:currentRowIndex-currentObjectRecord.position.row},currentRenderOptions.rotation??0);
-   const currentCenterPoint={x:currentShadowX+(currentCellOffset.column-currentCellOffset.row-currentShadowOffset.column+currentShadowOffset.row)*currentTileWidth/2,y:currentShadowY+(currentCellOffset.column+currentCellOffset.row-currentShadowOffset.column-currentShadowOffset.row)*currentTileHeight/2};
-   if(currentCenterPoint.x+currentTileWidth/2<currentShadowBounds.left||currentCenterPoint.x-currentTileWidth/2>currentShadowBounds.right||currentCenterPoint.y+currentTileHeight/2<currentShadowBounds.top||currentCenterPoint.y-currentTileHeight/2>currentShadowBounds.bottom)continue;
-   const currentGroundPoints=[{x:currentCenterPoint.x,y:currentCenterPoint.y-currentTileHeight/2},{x:currentCenterPoint.x+currentTileWidth/2,y:currentCenterPoint.y},{x:currentCenterPoint.x,y:currentCenterPoint.y+currentTileHeight/2},{x:currentCenterPoint.x-currentTileWidth/2,y:currentCenterPoint.y}];
-   let currentTileGraphic=null;
-   for(const currentLayerPolygon of currentLayerPolygons){
-    const currentClippedPoints=clipBillboardShadowPolygon(currentLayerPolygon.points,currentGroundPoints);
-    if(currentClippedPoints.length<3)continue;
-    if(!currentTileGraphic){
-     const tileDepth=resolveFieldSurfaceDepth(currentCellPosition,currentMapSurface,currentRenderOptions)+TERRAIN_DEPTH.surface+BILLBOARD_SHADOW_PROFILE.depthOffset;
-     // 앞 칸에 걸친 접지 그림자도 받침대를 덮지 않는다. 마을 건물은 별도 정렬을 쓴다.
-     const tower=currentObjectRecord.kind===FIELD_SCENERY_KIND.tower&&currentMapSurface.renderKind!==TOWN_RENDER_KIND&&!currentMapSurface.safeTown;
-     currentTileGraphic=currentGameScene.add.graphics().setDepth(tower?Math.min(tileDepth,currentRenderDepth-BILLBOARD_SHADOW_PROFILE.depthOffset):tileDepth);
-    }
-    currentTileGraphic.fillStyle(BILLBOARD_SHADOW_PROFILE.color,currentLayerPolygon.alpha);currentTileGraphic.fillPoints(currentClippedPoints,true);
-   }
-   if(currentTileGraphic){
-    shadowCenters.push(currentCenterPoint);
-    cacheStaticGraphicBounds(currentTileGraphic, currentGroundPoints);
-    currentShadowGraphics.push(currentTileGraphic);
-   }
-  }
-  const tiles=cacheShadowTiles(currentGameScene,currentShadowGraphics,shadowCenters,currentTileWidth,currentTileHeight);
-  return {destroy(){for(const currentTileGraphic of tiles)currentTileGraphic.destroy();}};
+  const tileCenter={
+   x:currentShadowX-(currentShadowOffset.column-currentShadowOffset.row)*currentTileWidth/2,
+   y:currentShadowY-(currentShadowOffset.column+currentShadowOffset.row)*currentTileHeight/2,
+  };
+  const tower=currentObjectRecord.kind===FIELD_SCENERY_KIND.tower&&currentMapSurface.renderKind!==TOWN_RENDER_KIND&&!currentMapSurface.safeTown;
+  const limit=tower||currentObjectRecord.alignToColumn ? currentRenderDepth-BILLBOARD_SHADOW_PROFILE.depthOffset : Infinity;
+  return drawClippedLayers(currentGameScene,currentObjectRecord.position,tileCenter,currentLayerPolygons,
+   currentLayerPolygons[0].points,limit,currentRenderOptions);
  }
  const currentShadowGraphic=currentGameScene.add.graphics().setDepth(currentShadowDepth);
  for(const layer of currentLayerPolygons){
@@ -380,6 +363,7 @@ export function drawFieldSceneryObject(currentGameScene,currentObjectRecord,curr
  if(currentObjectRecord.kind!==FIELD_SCENERY_KIND.decoration)throw Error('지원하지 않는 지형지물 종류');
  if(!currentGameScene.textures.exists(currentObjectRecord.textureKey))throw Error('지형지물 텍스처 누락: '+currentObjectRecord.textureKey);
  const currentSceneryImage=currentGameScene.add.image(currentScreenPosition.x,currentScreenPosition.y,currentObjectRecord.textureKey);
+ if(mirrorsColumnDecoration(currentObjectRecord,currentRenderOptions.rotation ?? 0))currentSceneryImage.setFlipX(true);
  currentSceneryImage.setData('terrainEffectObjectId',currentObjectRecord.id);
  currentSceneryImage.setData(RENDER_DATA.depth,currentRenderDepth);
  applyTerrainAmbientTint(currentSceneryImage,currentRenderOptions.shadowSurface);
@@ -521,4 +505,48 @@ export function updateFieldActorOcclusion(currentGameScene,{limitStackedAlpha=fa
   }));
   currentSceneObject.setAlpha(currentSceneObject.getData(OCCLUSION_EDGE_ALPHA)*currentFadeRatio);
  }
+}
+
+/** 분할한 볼록 조각을 지형에 잘라 본체 뒤에 그린다. 중심은 소속 타일의 화면 중심이다. */
+export function drawTerrainShadowLayers(scene,position,tileCenter,layers,depth,options){
+ if(options.billboardShadows===false||!layers.length)return null;
+ const points=layers.flatMap(layer=>layer.points);
+ return drawClippedLayers(scene,position,tileCenter,layers,points,depth-BILLBOARD_SHADOW_PROFILE.depthOffset,options);
+}
+
+function drawClippedLayers(currentGameScene,position,tileCenter,currentLayerPolygons,outerPoints,depthLimit,currentRenderOptions){
+ const currentMapSurface=currentRenderOptions.shadowSurface;
+ const currentTileWidth=currentRenderOptions.tileWidth??FIELD_RENDER_METRICS.tileWidth;
+ const currentTileHeight=currentRenderOptions.tileHeight??FIELD_RENDER_METRICS.tileHeight;
+
+ const currentShadowGraphics=[];
+ const shadowCenters=[];
+ const currentOriginHeight=readGroundSurfaceHeight(position,currentMapSurface);
+ const currentOuterPoints=outerPoints;
+ const currentShadowBounds={left:Math.min(...currentOuterPoints.map(currentPointValue=>currentPointValue.x)),right:Math.max(...currentOuterPoints.map(currentPointValue=>currentPointValue.x)),top:Math.min(...currentOuterPoints.map(currentPointValue=>currentPointValue.y)),bottom:Math.max(...currentOuterPoints.map(currentPointValue=>currentPointValue.y))};
+ for(let currentRowIndex=0;currentRowIndex<currentMapSurface.rows;currentRowIndex++)for(let currentColumnIndex=0;currentColumnIndex<currentMapSurface.columns;currentColumnIndex++){
+  const currentCellPosition={column:currentColumnIndex,row:currentRowIndex};
+  if(readGroundSurfaceHeight(currentCellPosition,currentMapSurface)!==currentOriginHeight||findSurfaceStair(currentCellPosition,currentMapSurface))continue;
+  const currentCellOffset=rotateSurfacePosition({column:currentColumnIndex-position.column,row:currentRowIndex-position.row},currentRenderOptions.rotation??0);
+  const currentCenterPoint={x:tileCenter.x+(currentCellOffset.column-currentCellOffset.row)*currentTileWidth/2,y:tileCenter.y+(currentCellOffset.column+currentCellOffset.row)*currentTileHeight/2};
+  if(currentCenterPoint.x+currentTileWidth/2<currentShadowBounds.left||currentCenterPoint.x-currentTileWidth/2>currentShadowBounds.right||currentCenterPoint.y+currentTileHeight/2<currentShadowBounds.top||currentCenterPoint.y-currentTileHeight/2>currentShadowBounds.bottom)continue;
+  const currentGroundPoints=[{x:currentCenterPoint.x,y:currentCenterPoint.y-currentTileHeight/2},{x:currentCenterPoint.x+currentTileWidth/2,y:currentCenterPoint.y},{x:currentCenterPoint.x,y:currentCenterPoint.y+currentTileHeight/2},{x:currentCenterPoint.x-currentTileWidth/2,y:currentCenterPoint.y}];
+  let currentTileGraphic=null;
+  for(const currentLayerPolygon of currentLayerPolygons){
+   const currentClippedPoints=clipBillboardShadowPolygon(currentLayerPolygon.points,currentGroundPoints);
+   if(currentClippedPoints.length<3)continue;
+   if(!currentTileGraphic){
+    const tileDepth=resolveFieldSurfaceDepth(currentCellPosition,currentMapSurface,currentRenderOptions)+TERRAIN_DEPTH.surface+BILLBOARD_SHADOW_PROFILE.depthOffset;
+    currentTileGraphic=currentGameScene.add.graphics().setDepth(Math.min(tileDepth,depthLimit));
+   }
+   currentTileGraphic.fillStyle(BILLBOARD_SHADOW_PROFILE.color,currentLayerPolygon.alpha);currentTileGraphic.fillPoints(currentClippedPoints,true);
+  }
+  if(currentTileGraphic){
+   shadowCenters.push(currentCenterPoint);
+   cacheStaticGraphicBounds(currentTileGraphic, currentGroundPoints);
+   currentShadowGraphics.push(currentTileGraphic);
+  }
+ }
+ const tiles=cacheShadowTiles(currentGameScene,currentShadowGraphics,shadowCenters,currentTileWidth,currentTileHeight);
+ return {destroy(){for(const currentTileGraphic of tiles)currentTileGraphic.destroy();}};
 }

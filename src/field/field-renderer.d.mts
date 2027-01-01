@@ -76,7 +76,7 @@ export const FIELD_GROUND_EDGE_STYLE:Readonly<{color:number;width:number;alpha:n
 /** 장식의 접지점을 타일 내부에서 지정하는 기준 위치 이름. */
 export type FieldSceneryTileAnchor = 'back'|'center'|'front';
 /** 장식물의 종류와 위치, 점유 범위 및 표시 보정 정보를 묶은 레코드. */
-export type FieldSceneryRecord = {shadowLengthRatio?:number;shadowGradientStart?:number;shadowLength?:number;shadowOpacity?:number;shadowShape?:"circle"|"rectangle";shadowCoordinateVersion?:1|2; shadowSizeVersion?:1|2;billboardAnchorMode?:'tile-bottom-center'|'tile-intersection';shadowOffsetColumn?:number;shadowOffsetRow?:number;shadowScaleX?:number;shadowScaleY?:number;billboardPlacementAnchor?:'top'|'bottom';billboardBlocksMovement?:boolean;tileAnchor?:FieldSceneryTileAnchor;groundFootprintColumns?:number;groundFootprintRows?:number;id:string;position:{column:number;row:number}} & ({kind:'ward-tower';anchorX?:number;anchorY?:number;displayWidthAdjustment?:number;displayHeightAdjustment?:number} | {kind:'decoration';textureKey:string;displayHeight:number;anchorX:number;anchorY:number;frameSize?:null} | {kind:'billboard';textureKey:string;displayHeight:number;anchorX:number;anchorY:number;frameSize:number});
+export type FieldSceneryRecord = {columnJoins?:{start?:number;end?:number};alignToColumn?:boolean;shadowLengthRatio?:number;shadowGradientStart?:number;shadowLength?:number;shadowOpacity?:number;shadowShape?:"circle"|"rectangle";shadowCoordinateVersion?:1|2; shadowSizeVersion?:1|2;billboardAnchorMode?:'tile-bottom-center'|'tile-intersection';shadowOffsetColumn?:number;shadowOffsetRow?:number;shadowScaleX?:number;shadowScaleY?:number;billboardPlacementAnchor?:'top'|'bottom';billboardBlocksMovement?:boolean;tileAnchor?:FieldSceneryTileAnchor;groundFootprintColumns?:number;groundFootprintRows?:number;id:string;position:{column:number;row:number}} & ({kind:'ward-tower';anchorX?:number;anchorY?:number;displayWidthAdjustment?:number;displayHeightAdjustment?:number} | {kind:'decoration';textureKey:string;displayHeight:number;anchorX:number;anchorY:number;frameSize?:null} | {kind:'billboard';textureKey:string;displayHeight:number;anchorX:number;anchorY:number;frameSize:number});
 /** 장식물 정보를 투영해 장면에 표시 객체를 배치한다. */
 export function drawFieldSceneryObject(currentGameScene:Phaser.Scene,currentObjectRecord:FieldSceneryRecord,currentScreenPosition:SurfacePoint,currentRenderDepth:number,currentTowerTextureKey?:string,currentRenderOptions?:{billboardScale?:number;billboardShadows?:boolean;tileWidth?:number;tileHeight?:number;rotation?:number;depthOrigin?:SurfacePosition;shadowSurface?:SurfaceRecord}):Phaser.GameObjects.Image|Phaser.GameObjects.Image[];
 
@@ -118,7 +118,7 @@ export function drawBillboardContactShadow(currentGameScene:Phaser.Scene,current
 }|null;
 
 /** 점유 열·행 수와 투영 중심으로 빌보드 그림자 다각형을 구성한다. */
-export function buildBillboardShadowPolygon(currentColumnCount:number,currentRowCount:number,currentCenterPoint:SurfacePoint,currentRenderOptions:{tileWidth:number;tileHeight:number;rotation?:number;shadowScaleX?:number;shadowScaleY?:number;shadowShape?:"circle"|"rectangle"},currentLayerScale?:number):SurfacePoint[];
+export function buildBillboardShadowPolygon(currentColumnCount:number,currentRowCount:number,currentCenterPoint:SurfacePoint,currentRenderOptions:{columnJoins?:{start?:number;end?:number};tileWidth:number;tileHeight:number;rotation?:number;shadowScaleX?:number;shadowScaleY?:number;shadowShape?:"circle"|"rectangle"},currentLayerScale?:number):SurfacePoint[];
 
 /** 점유 크기에 따라 빌보드 기준 교차점까지의 열·행 변위를 반환한다. */
 export function resolveBillboardIntersectionOffset(currentObjectRecord:FieldSceneryRecord):{column:number;row:number};
@@ -157,3 +157,8 @@ export function drawBattleGridTile(scene:Phaser.Scene,center:SurfacePoint,dimens
 
 export function drawMonsterFieldShadow(graphics:Parameters<typeof import('../core/contact-shadow.mjs').drawFieldContactGradient>[0],point:SurfacePoint,profile:MonsterFieldShadow,displayHeight:number):ReturnType<typeof resolveMonsterFieldShadow>;
 export function resolveAirShadowSettings(profile?:MonsterFieldShadow):{width:number;height:number;opacity:number}|null;
+
+/** 화면 좌표의 볼록 그림자 조각을 동일 고도 지면에만 표시한다. */
+export function drawTerrainShadowLayers(scene: Phaser.Scene, position: SurfacePosition, tileCenter: SurfacePoint,
+ layers: Array<{points:SurfacePoint[];alpha:number}>, depth:number,
+ options:Partial<RenderOptions> & {shadowSurface:SurfaceRecord;billboardShadows?:boolean}): {destroy():void}|null;
